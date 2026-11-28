@@ -1,50 +1,95 @@
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using NyangoPress.Application.Inventory;
 using NyangoPress.Application.Notifications;
+using NyangoPress.Domain.Notifications;
+using NyangoPress.Application.Suppliers;
 using NyangoPress.Infrastructure.Inventory;
+using NyangoPress.Infrastructure.Suppliers;
+using NyangoPress.Infrastructure.Notifications.Channels;
 
 namespace NyangoPress.Infrastructure.Notifications;
 
 /// <summary>
-/// Extensions de module (règle 4.2) : Dev 1 ajoute UNE fois dans Program.cs :
+/// Extensions de module (règle 4.2), appelées une seule fois dans Program.cs par Dev 1 :
 ///     builder.Services.AddNotificationsModule(builder.Configuration);
 ///     builder.Services.AddInventoryModule(builder.Configuration);
-/// Ensuite, Dev 5 ne touche plus Program.cs : tout se branche ici.
+///
+/// Notifications:UseFake = true (par défaut) : FakeNotificationService, rien n'est envoyé, pas de Hangfire.
+/// Notifications:UseFake = false : moteur réel (outbox + Hangfire + e-mail + SMS Africa's Talking ; WhatsApp factice pour l'instant).
 /// </summary>
 public static class NotificationsModule
 {
     public static IServiceCollection AddNotificationsModule(this IServiceCollection services, IConfiguration configuration)
     {
-        // J1 : fake par défaut. J2 : passer Notifications:UseFake à false quand l'outbox est prête.
-        var useFake = configuration.GetValue("Notifications:UseFake", defaultValue: true);
+        services.AddSingleton<ITemplateRenderer, TemplateRenderer>();
+        services.TryAddScoped<IContactPreferenceProvider, NoContactPreferenceProvider>();
 
-        if (useFake)
+        if (configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
             services.AddSingleton<FakeNotificationService>();
             services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<FakeNotificationService>());
-        }
-        else
-        {
-            // J2 : services.AddScoped<INotificationService, NotificationService>();
-            //      services.AddScoped<ITemplateRenderer, TemplateRenderer>();
-            //      services.AddScoped<INotificationChannelSender, EmailChannel>(); ...
-            //      Hangfire (stockage PostgreSQL) + OutboxProcessor récurrent
-            throw new NotSupportedException("Implémentation réelle des notifications prévue en J2.");
+            return services;
         }
 
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
+
+        services.AddScoped<NotificationComposer>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<OutboxProcessor>();
+
+        // Canaux
+        services.AddScoped<INotificationChannelSender, EmailChannel>();
+        services.AddScoped<INotificationChannelSender, InAppChannel>();
+        services.AddScoped<INotificationChannelSender>(sp =>
+            new FakeChannel(NotificationChannel.WhatsApp, sp.GetRequiredService<ILogger<FakeChannel>>())); // J3 : WhatsAppChannel
+        // SMS : Africa's Talking si une clé API est configurée (User Secrets), sinon canal factice.
+        services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
+        services.AddScoped<SmsDeliveryReports>();
+        if (!string.IsNullOrWhiteSpace(configuration.GetValue<string>("Sms:ApiKey")))
+            services.AddScoped<INotificationChannelSender, SmsChannel>();
+        else
+            services.AddScoped<INotificationChannelSender>(sp =>
+                new FakeChannel(NotificationChannel.Sms, sp.GetRequiredService<ILogger<FakeChannel>>()));
+
+        // Hangfire, stocké dans la même base PostgreSQL (schéma « hangfire », créé automatiquement)
+        var connectionName = configuration.GetValue("Notifications:ConnectionStringName", "DefaultConnection")!;
+        var connectionString = configuration.GetConnectionString(connectionName)
+            ?? throw new InvalidOperationException(
+                $"Chaîne de connexion « {connectionName} » introuvable pour Hangfire (Notifications:ConnectionStringName).");
+
+        services.AddHangfire(config => config
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
+        services.AddHangfireServer(options => options.WorkerCount = 2);
+
+        services.AddHostedService<NotificationsStartup>();
         return services;
     }
 
+    /// <summary>
+    /// Stocks, fournisseurs et bons de commande (J3 : implémentation réelle, en base).
+    /// Inventory:UseFake = true remet uniquement les données d'exemple pour IStockService (Dev 3 / Dev 4).
+    /// IOperatorContext (auteur des mouvements) est fourni par l'Api.
+    /// </summary>
     public static IServiceCollection AddInventoryModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var useFake = configuration.GetValue("Inventory:UseFake", defaultValue: true);
-        if (useFake)
+        services.AddScoped<StockService>();
+        services.AddScoped<IProductService>(sp => sp.GetRequiredService<StockService>());
+
+        if (configuration.GetValue("Inventory:UseFake", defaultValue: false))
             services.AddSingleton<IStockService, FakeStockService>();
         else
-            throw new NotSupportedException("Implémentation réelle des stocks prévue en J3.");
+            services.AddScoped<IStockService>(sp => sp.GetRequiredService<StockService>());
 
-        // IPurchaseOrderService : fake ajouté si Dev 3/Dev 4 en ont besoin avant J4.
+        services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         return services;
     }
 }
