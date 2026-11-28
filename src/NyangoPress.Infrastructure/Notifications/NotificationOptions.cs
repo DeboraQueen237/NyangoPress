@@ -1,0 +1,45 @@
+namespace NyangoPress.Infrastructure.Notifications;
+
+/// <summary>Section "Smtp" de la configuration. Valeurs par défaut = Mailpit du docker-compose.</summary>
+public sealed class SmtpOptions
+{
+    public const string SectionName = "Smtp";
+
+    public string Host { get; set; } = "localhost";
+    public int Port { get; set; } = 1025;
+    /// <summary>None, StartTls, SslOnConnect ou Auto.</summary>
+    public string Security { get; set; } = "None";
+    /// <summary>Laisser vide pour Mailpit. Mot de passe dans User Secrets, jamais dans Git.</summary>
+    public string? UserName { get; set; }
+    public string? Password { get; set; }
+    public string FromAddress { get; set; } = "no-reply@nyangopress.local";
+    public string FromName { get; set; } = "NyangoPress";
+}
+
+/// <summary>Règles fixes du moteur d'envoi.</summary>
+public static class NotificationRules
+{
+    public const string DefaultLanguage = "fr";
+
+    /// <summary>Attente avant chaque nouvelle tentative : 1 min, 5 min, puis 30 min.</summary>
+    public static readonly int[] RetryDelaysMinutes = [1, 5, 30];
+
+    /// <summary>1 tentative initiale + 3 nouvelles tentatives, puis canal de secours.</summary>
+    public static int MaxAttempts => RetryDelaysMinutes.Length + 1;
+
+    /// <summary>Nombre maximum de messages traités par passage de l'OutboxProcessor.</summary>
+    public const int BatchSize = 50;
+
+    /// <summary>Durée de réservation d'un message en cours d'envoi (si le serveur s'arrête, il repart après).</summary>
+    public static readonly TimeSpan SendingLease = TimeSpan.FromMinutes(5);
+
+    public static string NormalizeLanguage(string? language)
+    {
+        var lang = (language ?? DefaultLanguage).Trim().ToLowerInvariant();
+        if (lang.Length > 2) lang = lang[..2];
+        return lang is "fr" or "en" ? lang : DefaultLanguage;
+    }
+
+    public static string? Truncate(string? value, int max)
+        => value is null || value.Length <= max ? value : value[..max];
+}
