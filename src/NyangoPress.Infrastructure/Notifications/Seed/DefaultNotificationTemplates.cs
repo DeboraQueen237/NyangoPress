@@ -122,8 +122,8 @@ public static class DefaultNotificationTemplates
 
         new(NotificationTemplateKeys.PurchaseOrderSent,
             "Bon de commande {{PurchaseOrderNumber}} — NyangoPress", "Purchase order {{PurchaseOrderNumber}} — NyangoPress",
-            "Bonjour {{SupplierName}}, veuillez trouver notre bon de commande {{PurchaseOrderNumber}}. Livraison souhaitée le {{ExpectedDate}}. Merci.",
-            "Hello {{SupplierName}}, please find our purchase order {{PurchaseOrderNumber}}. Requested delivery date: {{ExpectedDate}}. Thank you."),
+            "Bonjour {{SupplierName}}, voici notre bon de commande {{PurchaseOrderNumber}} :\n{{Lines}}\nTotal : {{Total}}. Livraison souhaitée le {{ExpectedDate}}. Merci.",
+            "Hello {{SupplierName}}, here is our purchase order {{PurchaseOrderNumber}}:\n{{Lines}}\nTotal: {{Total}}. Requested delivery date: {{ExpectedDate}}. Thank you."),
 
         new(NotificationTemplateKeys.InactiveCustomer,
             "Vous nous manquez !", "We miss you!",
@@ -134,6 +134,18 @@ public static class DefaultNotificationTemplates
             "Test NyangoPress", "NyangoPress test",
             "Bonjour {{Name}}, ceci est un message de test NyangoPress envoyé le {{SentAt}}. Si vous le lisez, le canal fonctionne.",
             "Hello {{Name}}, this is a NyangoPress test message sent on {{SentAt}}. If you can read it, the channel works.")
+    ];
+
+    /// <summary>
+    /// Anciens textes par défaut remplacés depuis. Au démarrage, un modèle encore identique à l'un d'eux
+    /// (donc jamais modifié par le manager) est mis à jour vers le nouveau texte.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Key, string Language, string OldBody)> PreviousBodies =
+    [
+        (NotificationTemplateKeys.PurchaseOrderSent, "fr",
+            "Bonjour {{SupplierName}}, veuillez trouver notre bon de commande {{PurchaseOrderNumber}}. Livraison souhaitée le {{ExpectedDate}}. Merci."),
+        (NotificationTemplateKeys.PurchaseOrderSent, "en",
+            "Hello {{SupplierName}}, please find our purchase order {{PurchaseOrderNumber}}. Requested delivery date: {{ExpectedDate}}. Thank you.")
     ];
 
     public static IEnumerable<NotificationTemplate> All()

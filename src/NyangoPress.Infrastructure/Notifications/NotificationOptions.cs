@@ -43,3 +43,27 @@ public static class NotificationRules
     public static string? Truncate(string? value, int max)
         => value is null || value.Length <= max ? value : value[..max];
 }
+
+/// <summary>
+/// Section "Sms" : Africa's Talking. Username et ApiKey dans les User Secrets, jamais dans Git.
+/// Username = "sandbox" → API de test (messages visibles dans le simulateur, aucun vrai SMS).
+/// ApiKey vide → le canal SMS reste factice (logs uniquement).
+/// </summary>
+public sealed class SmsOptions
+{
+    public const string SectionName = "Sms";
+
+    public string Username { get; set; } = "sandbox";
+    public string? ApiKey { get; set; }
+    /// <summary>Nom d'expéditeur (sender ID) approuvé par Africa's Talking. Vide en sandbox.</summary>
+    public string? SenderId { get; set; }
+    /// <summary>Jeton secret attendu dans l'URL du webhook d'accusés de réception (?token=...).</summary>
+    public string? WebhookToken { get; set; }
+
+    public bool IsSandbox => string.Equals(Username, "sandbox", StringComparison.OrdinalIgnoreCase);
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(Username);
+
+    public string Endpoint => IsSandbox
+        ? "https://api.sandbox.africastalking.com/version1/messaging"
+        : "https://api.africastalking.com/version1/messaging";
+}

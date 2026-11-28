@@ -59,10 +59,43 @@ public sealed class NotificationsStartup(
                 await db.SaveChangesAsync(ct);
                 logger.LogInformation("{Count} modèle(s) de notification ajouté(s).", missing.Count);
             }
+
+            await UpgradeUnmodifiedTemplatesAsync(db, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Insertion des modèles de notification impossible (migration appliquée ?).");
+        }
+    }
+
+    /// <summary>Met à jour les modèles par défaut dont le texte a changé, sauf s'ils ont été personnalisés.</summary>
+    private async Task UpgradeUnmodifiedTemplatesAsync(AppDbContext db, CancellationToken ct)
+    {
+        var defaults = DefaultNotificationTemplates.All().ToList();
+        var keys = DefaultNotificationTemplates.PreviousBodies.Select(p => p.Key).Distinct().ToList();
+        var candidates = await db.Set<NotificationTemplate>().IgnoreQueryFilters()
+            .Where(t => keys.Contains(t.Key))
+            .ToListAsync(ct);
+
+        var upgraded = 0;
+        foreach (var template in candidates)
+        {
+            var wasOldDefault = DefaultNotificationTemplates.PreviousBodies.Any(p =>
+                p.Key == template.Key && p.Language == template.Language && p.OldBody == template.Body);
+            if (!wasOldDefault) continue;
+
+            var current = defaults.FirstOrDefault(d =>
+                d.Key == template.Key && d.Channel == template.Channel && d.Language == template.Language);
+            if (current is null || current.Body == template.Body) continue;
+
+            template.Body = current.Body;
+            upgraded++;
+        }
+
+        if (upgraded > 0)
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("{Count} modèle(s) de notification mis à jour vers le nouveau texte.", upgraded);
         }
     }
 

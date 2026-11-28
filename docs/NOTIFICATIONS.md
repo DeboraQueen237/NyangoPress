@@ -88,7 +88,7 @@ Utilisez les constantes `NotificationTemplateKeys`. Les noms de variables sont t
 | `loyalty.tier-changed` | Dev 3 | CustomerName, TierName |
 | `loyalty.points-expiring` | Dev 3 | CustomerName, Points, ExpiryDate |
 | `stock.low` / `stock.out` | Dev 5 | ProductName, Quantity, Unit, Threshold |
-| `supplier.purchase-order` | Dev 5 | SupplierName, PurchaseOrderNumber, ExpectedDate (+ PDF) |
+| `supplier.purchase-order` | Dev 5 | SupplierName, PurchaseOrderNumber, Lines, Total, ExpectedDate (+ PDF) |
 | `customer.inactive` | Dev 5 (job) | CustomerName, DaysSinceLastVisit |
 | `system.test` | Technique | Name, SentAt |
 
@@ -132,3 +132,10 @@ Assert.Contains(fake.Sent, r => r.TemplateKey == NotificationTemplateKeys.Accoun
 - Client sans WhatsApp : bascule SMS puis e-mail.
 - Langue du client respectée sur tous les canaux.
 - Aucun doublon d'envoi après un redémarrage du serveur (clé d'idempotence `CorrelationId`).
+
+## Canal SMS — Africa's Talking (J3)
+
+- Configuration (User Secrets uniquement) : `Sms:Username` (`sandbox` en test), `Sms:ApiKey`, `Sms:SenderId` (facultatif, en production), `Sms:WebhookToken` (accusés de réception).
+- Sans `Sms:ApiKey`, le canal SMS reste factice (logs uniquement) : rien ne casse chez les autres développeurs.
+- Codes Africa's Talking : 100/101/102 = accepté ; 402, 403, 404, 406, 407, 409 = échec définitif (bascule vers le canal de secours) ; autres = nouvelle tentative (1, 5, 30 min).
+- Accusés de réception : `POST /api/webhooks/sms/africastalking?token=...` (public, protégé par jeton secret + limite de débit). `Success` → Delivered ; `Failed`, `Rejected`, `AbsentSubscriber`, `Expired` → Failed.

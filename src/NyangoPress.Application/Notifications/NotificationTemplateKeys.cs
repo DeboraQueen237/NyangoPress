@@ -36,7 +36,7 @@ public static class NotificationTemplateKeys
     // Dev 5 — stocks, fournisseurs, clients inactifs
     public const string StockLow = "stock.low";                          // ProductName, Quantity, Unit, Threshold
     public const string StockOut = "stock.out";                          // ProductName
-    public const string PurchaseOrderSent = "supplier.purchase-order";   // SupplierName, PurchaseOrderNumber, ExpectedDate (+ PDF)
+    public const string PurchaseOrderSent = "supplier.purchase-order";   // SupplierName, PurchaseOrderNumber, Lines, Total, ExpectedDate (+ PDF)
     public const string InactiveCustomer = "customer.inactive";          // CustomerName, DaysSinceLastVisit
 
     // Technique

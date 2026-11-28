@@ -29,6 +29,8 @@ public static class NotificationsEndpoints
 
         if (!app.Configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
+            app.MapSmsWebhook();
+
             // Déclaré comme une route (et non un middleware) : sinon la politique d'autorisation
             // par défaut de l'Api renvoie 401 avant d'arriver à Hangfire.
             // AllowAnonymous laisse passer la requête ; c'est le filtre Hangfire ci-dessous qui contrôle l'accès.
