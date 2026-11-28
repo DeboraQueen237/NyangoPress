@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.Dashboard;
 using Microsoft.EntityFrameworkCore;
+using NyangoPress.Application.Common;
 using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Notifications;
 using NyangoPress.Infrastructure.Persistence;
@@ -9,18 +10,16 @@ namespace NyangoPress.Api.Endpoints.Notifications;
 
 /// <summary>
 /// Endpoints du module Notifications + tableau de bord Hangfire.
-/// À brancher une seule fois par Dev 1 (même logique que les autres modules) : app.MapNotificationsModule();
+/// Branché automatiquement par NotificationsApiModule (découvert par ModuleCatalog).
 /// </summary>
 public static class NotificationsEndpoints
 {
-    // À aligner avec les noms de rôles du seed de Dev 1.
-    private static readonly string[] ManagerRoles = ["Admin", "Manager"];
-
     public static WebApplication MapNotificationsModule(this WebApplication app)
     {
+        // Politique nommée de Dev 1 (Policies.cs) : Admin ou Manager, connecté, mot de passe temporaire déjà changé.
         var group = app.MapGroup("/api/notifications")
             .WithTags("Notifications")
-            .RequireAuthorization(policy => policy.RequireRole(ManagerRoles));
+            .RequireAuthorization(Policies.ManageNotifications);
 
         group.MapPost("/test", SendTestAsync)
             .WithSummary("Envoie un message de test (modèle system.test) sur un canal.");
@@ -30,7 +29,7 @@ public static class NotificationsEndpoints
 
         if (!app.Configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
-                        // Déclaré comme une route (et non un middleware) : sinon la politique d'autorisation
+            // Déclaré comme une route (et non un middleware) : sinon la politique d'autorisation
             // par défaut de l'Api renvoie 401 avant d'arriver à Hangfire.
             // AllowAnonymous laisse passer la requête ; c'est le filtre Hangfire ci-dessous qui contrôle l'accès.
             app.MapHangfireDashboard("/hangfire", new DashboardOptions
@@ -39,7 +38,7 @@ public static class NotificationsEndpoints
                 // En développement : accessible uniquement depuis ton PC. Ailleurs : Admin ou Manager connecté.
                 Authorization = app.Environment.IsDevelopment()
                     ? new IDashboardAuthorizationFilter[] { new LocalRequestsOnlyAuthorizationFilter() }
-                    : new IDashboardAuthorizationFilter[] { new RoleDashboardAuthorizationFilter(ManagerRoles) }
+                    : new IDashboardAuthorizationFilter[] { new RoleDashboardAuthorizationFilter(Policies.RolesByPolicy[Policies.ManageNotifications]) }
             }).AllowAnonymous();
         }
 
@@ -108,15 +107,17 @@ public static class NotificationsEndpoints
     }
 }
 
-/// <param name="Channel">0 = InApp, 1 = Email, 2 = WhatsApp, 3 = Sms. Vide = choix automatique.</param>
+/// <param name="Channel">"InApp", "Email", "WhatsApp" ou "Sms". Vide = choix automatique.</param>
 public sealed record SendTestNotificationRequest(string? Name, string? Email, string? Phone, string? Language, NotificationChannel? Channel);
 
 /// <summary>Accès au tableau de bord Hangfire réservé aux rôles indiqués (hors développement).</summary>
-public sealed class RoleDashboardAuthorizationFilter(string[] roles) : IDashboardAuthorizationFilter
+public sealed class RoleDashboardAuthorizationFilter(IEnumerable<string> roles) : IDashboardAuthorizationFilter
 {
     public bool Authorize(DashboardContext context)
     {
         var user = context.GetHttpContext().User;
-        return user.Identity?.IsAuthenticated == true && roles.Any(user.IsInRole);
+        return user.Identity?.IsAuthenticated == true
+            && !user.HasClaim("must_change_pwd", "true") // même règle que les politiques de Dev 1
+            && roles.Any(user.IsInRole);
     }
 }
