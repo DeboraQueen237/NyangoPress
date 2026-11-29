@@ -1,149 +1,164 @@
 @page "/suppliers"
-@attribute [Authorize]
+@implements IDisposable
 @inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
 @inject ISnackbar Snackbar
-@inject IDialogService Dialogs
 
-<PageTitle>NyangoPress - Fournisseurs & Approvisionnements</PageTitle>
+<PageTitle>NyangoPress — @L.T("Nav.Suppliers")</PageTitle>
 
-<NpPageHeader Title="Fournisseurs & Bons de commande"
-              Subtitle="Gestion du carnet d'adresses fournisseurs et suivi des commandes d'atelier"
+<NpPageHeader Title="@(L.IsFrench ? "Fournisseurs & Bons de commande" : "Suppliers & Purchase Orders")"
+              Subtitle="@(L.IsFrench ? "Gestion du carnet d'adresses fournisseurs et suivi des commandes d'atelier" : "Manage supplier directory and workshop supply orders")"
               Icon="@Icons.Material.Filled.LocalShipping">
     <Actions>
-        <MudButton Variant="Variant.Filled"
-                   Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="OpenCreateSupplierDialog">
-            Nouveau Fournisseur
-        </MudButton>
-        <MudButton Variant="Variant.Outlined"
-                   Color="Color.Secondary"
-                   StartIcon="@Icons.Material.Filled.AddShoppingCart"
-                   OnClick="OpenCreatePoDialog">
-            Créer Bon de Commande
-        </MudButton>
+        @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateSupplierDialog">
+                @(L.IsFrench ? "Nouveau Fournisseur" : "New Supplier")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.AddShoppingCart"
+                       OnClick="OpenCreatePoDialog">
+                @(L.IsFrench ? "Créer Bon de Commande" : "New Purchase Order")
+            </MudButton>
+        }
     </Actions>
 </NpPageHeader>
 
-<MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-4 mt-3" Color="Color.Primary">
-    <MudTabPanel Text="Fournisseurs Partenaires" Icon="@Icons.Material.Filled.Business">
-        <MudTable Items="_suppliers" Hover="true" Striped="true" Loading="_loadingSuppliers" Elevation="0">
-            <HeaderContent>
-                <MudTh>Fournisseur</MudTh>
-                <MudTh>Contact</MudTh>
-                <MudTh>Téléphone / WhatsApp</MudTh>
-                <MudTh>Email</MudTh>
-                <MudTh>Délai moyen</MudTh>
-                <MudTh>Statut</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Fournisseur"><strong>@context.Name</strong></MudTd>
-                <MudTd DataLabel="Contact">@(context.ContactName ?? "-")</MudTd>
-                <MudTd DataLabel="Téléphone">@(context.Phone ?? context.WhatsApp ?? "-")</MudTd>
-                <MudTd DataLabel="Email">@(context.Email ?? "-")</MudTd>
-                <MudTd DataLabel="Délai moyen">@context.LeadTimeDays jours</MudTd>
-                <MudTd DataLabel="Statut">
-                    @if (context.IsActive)
-                    {
-                        <MudChip T="string" Color="Color.Success" Size="Size.Small">Actif</MudChip>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Color="Color.Default" Size="Size.Small">Inactif</MudChip>
-                    }
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Align="Align.Center" Class="pa-4 text-muted">Aucun fournisseur enregistré.</MudText>
-            </NoRecordsContent>
-        </MudTable>
-    </MudTabPanel>
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
+    </MudAlert>
+}
+else if (!Session.HasAnyRole(Roles.Admin, Roles.Manager))
+{
+    <MudAlert Severity="Severity.Info" Class="mb-4">@L.T("Auctions.AdminOnly")</MudAlert>
+}
+else
+{
+    <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-4 mt-3" Color="Color.Primary">
+        <MudTabPanel Text="@(L.IsFrench ? "Fournisseurs Partenaires" : "Partner Suppliers")" Icon="@Icons.Material.Filled.Business">
+            <MudTable Items="_suppliers" Hover="true" Striped="true" Loading="_loadingSuppliers" Elevation="0">
+                <HeaderContent>
+                    <MudTh>@(L.IsFrench ? "Fournisseur" : "Supplier")</MudTh>
+                    <MudTh>Contact</MudTh>
+                    <MudTh>@(L.IsFrench ? "Téléphone / WhatsApp" : "Phone / WhatsApp")</MudTh>
+                    <MudTh>Email</MudTh>
+                    <MudTh>@(L.IsFrench ? "Délai moyen" : "Lead time")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@(L.IsFrench ? "Fournisseur" : "Supplier")"><strong>@context.Name</strong></MudTd>
+                    <MudTd DataLabel="Contact">@(context.ContactName ?? "-")</MudTd>
+                    <MudTd DataLabel="@(L.IsFrench ? "Téléphone" : "Phone")">@(context.Phone ?? context.WhatsApp ?? "-")</MudTd>
+                    <MudTd DataLabel="Email">@(context.Email ?? "-")</MudTd>
+                    <MudTd DataLabel="@(L.IsFrench ? "Délai" : "Lead time")">@context.LeadTimeDays @(L.IsFrench ? "jours" : "days")</MudTd>
+                    <MudTd DataLabel="@L.T("Common.Status")">
+                        @if (context.IsActive)
+                        {
+                            <MudChip T="string" Color="Color.Success" Size="Size.Small">@(L.IsFrench ? "Actif" : "Active")</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Default" Size="Size.Small">@(L.IsFrench ? "Inactif" : "Inactive")</MudChip>
+                        }
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Align="Align.Center" Class="pa-4">@L.T("Common.Empty")</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </MudTabPanel>
 
-    <MudTabPanel Text="Bons de Commande" Icon="@Icons.Material.Filled.Receipt">
-        <MudTable Items="_orders" Hover="true" Striped="true" Loading="_loadingOrders" Elevation="0">
-            <HeaderContent>
-                <MudTh>N° Commande</MudTh>
-                <MudTh>Fournisseur</MudTh>
-                <MudTh>Date Prévue</MudTh>
-                <MudTh Style="text-align:right">Montant Total</MudTh>
-                <MudTh>Statut</MudTh>
-                <MudTh Style="text-align:center">Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="N° Commande"><strong>@context.Number</strong></MudTd>
-                <MudTd DataLabel="Fournisseur">@context.SupplierName</MudTd>
-                <MudTd DataLabel="Date Prévue">@(context.ExpectedDate?.ToString("dd/MM/yyyy") ?? "-")</MudTd>
-                <MudTd DataLabel="Montant Total" Style="text-align:right">@context.Total.ToString("N0") FCFA</MudTd>
-                <MudTd DataLabel="Statut">
-                    @switch (context.Status)
-                    {
-                        case PurchaseOrderStatusDto.Draft:
-                            <MudChip T="string" Color="Color.Default" Size="Size.Small">Brouillon</MudChip>
-                            break;
-                        case PurchaseOrderStatusDto.Sent:
-                            <MudChip T="string" Color="Color.Info" Size="Size.Small">Envoyé</MudChip>
-                            break;
-                        case PurchaseOrderStatusDto.PartiallyReceived:
-                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">Partiel</MudChip>
-                            break;
-                        case PurchaseOrderStatusDto.Received:
-                            <MudChip T="string" Color="Color.Success" Size="Size.Small">Réceptionné</MudChip>
-                            break;
-                        case PurchaseOrderStatusDto.Cancelled:
-                            <MudChip T="string" Color="Color.Error" Size="Size.Small">Annulé</MudChip>
-                            break;
-                    }
-                </MudTd>
-                <MudTd DataLabel="Actions" Style="text-align:center">
-                    @if (context.Status == PurchaseOrderStatusDto.Draft)
-                    {
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="mr-1" OnClick="() => SendOrderAsync(context)">
-                            Envoyer
-                        </MudButton>
-                    }
-                    @if (context.Status is PurchaseOrderStatusDto.Sent or PurchaseOrderStatusDto.PartiallyReceived)
-                    {
-                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="() => ReceiveAllOrderAsync(context)">
-                            Réceptionner
-                        </MudButton>
-                    }
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MudText Align="Align.Center" Class="pa-4 text-muted">Aucun bon de commande pour le moment.</MudText>
-            </NoRecordsContent>
-        </MudTable>
-    </MudTabPanel>
-</MudTabs>
+        <MudTabPanel Text="@(L.IsFrench ? "Bons de Commande" : "Purchase Orders")" Icon="@Icons.Material.Filled.Receipt">
+            <MudTable Items="_orders" Hover="true" Striped="true" Loading="_loadingOrders" Elevation="0">
+                <HeaderContent>
+                    <MudTh>@(L.IsFrench ? "N° Commande" : "PO #")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Fournisseur" : "Supplier")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Date Prévue" : "Expected Date")</MudTh>
+                    <MudTh Style="text-align:right">@(L.IsFrench ? "Montant Total" : "Total Amount")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
+                    <MudTh Style="text-align:center">@L.T("Common.Actions")</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="PO #"><strong>@context.Number</strong></MudTd>
+                    <MudTd DataLabel="@(L.IsFrench ? "Fournisseur" : "Supplier")">@context.SupplierName</MudTd>
+                    <MudTd DataLabel="@(L.IsFrench ? "Date Prévue" : "Expected Date")">@(context.ExpectedDate?.ToString("dd/MM/yyyy") ?? "-")</MudTd>
+                    <MudTd DataLabel="Total" Style="text-align:right">@context.Total.ToString("N0") FCFA</MudTd>
+                    <MudTd DataLabel="@L.T("Common.Status")">
+                        @switch (context.Status)
+                        {
+                            case PurchaseOrderStatusDto.Draft:
+                                <MudChip T="string" Color="Color.Default" Size="Size.Small">@(L.IsFrench ? "Brouillon" : "Draft")</MudChip>
+                                break;
+                            case PurchaseOrderStatusDto.Sent:
+                                <MudChip T="string" Color="Color.Info" Size="Size.Small">@(L.IsFrench ? "Envoyé" : "Sent")</MudChip>
+                                break;
+                            case PurchaseOrderStatusDto.PartiallyReceived:
+                                <MudChip T="string" Color="Color.Warning" Size="Size.Small">@(L.IsFrench ? "Partiel" : "Partial")</MudChip>
+                                break;
+                            case PurchaseOrderStatusDto.Received:
+                                <MudChip T="string" Color="Color.Success" Size="Size.Small">@(L.IsFrench ? "Réceptionné" : "Received")</MudChip>
+                                break;
+                            case PurchaseOrderStatusDto.Cancelled:
+                                <MudChip T="string" Color="Color.Error" Size="Size.Small">@(L.IsFrench ? "Annulé" : "Cancelled")</MudChip>
+                                break;
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="@L.T("Common.Actions")" Style="text-align:center">
+                        @if (context.Status == PurchaseOrderStatusDto.Draft)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="mr-1" OnClick="() => SendOrderAsync(context)">
+                                @(L.IsFrench ? "Envoyer" : "Send")
+                            </MudButton>
+                        }
+                        @if (context.Status is PurchaseOrderStatusDto.Sent or PurchaseOrderStatusDto.PartiallyReceived)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="() => ReceiveAllOrderAsync(context)">
+                                @(L.IsFrench ? "Réceptionner" : "Receive")
+                            </MudButton>
+                        }
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText Align="Align.Center" Class="pa-4">@L.T("Common.Empty")</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </MudTabPanel>
+    </MudTabs>
+}
 
-<!-- Dialog Création Fournisseur -->
 <MudDialog @bind-Visible="_supplierDialogOpen" Options="_dialogOptions">
-    <TitleContent><MudText Typo="Typo.h6">Nouveau Fournisseur</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@(L.IsFrench ? "Nouveau Fournisseur" : "New Supplier")</MudText></TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_supName" Label="Nom de l'entreprise" Required="true" Class="mb-2" />
-        <MudTextField T="string" @bind-Value="_supContact" Label="Nom du contact" Class="mb-2" />
-        <MudTextField T="string" @bind-Value="_supPhone" Label="Téléphone (+237...)" Class="mb-2" />
+        <MudTextField T="string" @bind-Value="_supName" Label="@(L.IsFrench ? "Nom de l'entreprise" : "Company name")" Required="true" Class="mb-2" />
+        <MudTextField T="string" @bind-Value="_supContact" Label="@(L.IsFrench ? "Nom du contact" : "Contact name")" Class="mb-2" />
+        <MudTextField T="string" @bind-Value="_supPhone" Label="@(L.IsFrench ? "Téléphone (+237...)" : "Phone (+237...)")" Class="mb-2" />
         <MudTextField T="string" @bind-Value="_supEmail" Label="Email" Class="mb-2" />
-        <MudNumericField T="int" @bind-Value="_supLeadTime" Label="Délai habituel de livraison (jours)" Min="1" Class="mb-2" />
+        <MudNumericField T="int" @bind-Value="_supLeadTime" Label="@(L.IsFrench ? "Délai habituel de livraison (jours)" : "Typical lead time (days)")" Min="1" Class="mb-2" />
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => _supplierDialogOpen = false">Annuler</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitSupplierAsync">Enregistrer</MudButton>
+        <MudButton OnClick="() => _supplierDialogOpen = false">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitSupplierAsync">@L.T("Common.Save")</MudButton>
     </DialogActions>
 </MudDialog>
 
-<!-- Dialog Création Bon de Commande -->
 <MudDialog @bind-Visible="_poDialogOpen" Options="_dialogOptions">
-    <TitleContent><MudText Typo="Typo.h6">Nouveau Bon de Commande</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@(L.IsFrench ? "Nouveau Bon de Commande" : "New Purchase Order")</MudText></TitleContent>
     <DialogContent>
-        <MudSelect T="Guid" @bind-Value="_poSupplierId" Label="Fournisseur" Required="true" Class="mb-3">
+        <MudSelect T="Guid" @bind-Value="_poSupplierId" Label="@(L.IsFrench ? "Fournisseur" : "Supplier")" Required="true" Class="mb-3">
             @foreach (var s in _suppliers)
             {
                 <MudSelectItem Value="@s.Id">@s.Name</MudSelectItem>
             }
         </MudSelect>
 
-        <MudSelect T="Guid" @bind-Value="_poProductId" Label="Produit à commander" Required="true" Class="mb-3">
+        <MudSelect T="Guid" @bind-Value="_poProductId" Label="@(L.IsFrench ? "Produit à commander" : "Product")" Required="true" Class="mb-3">
             @foreach (var p in _availableProducts)
             {
                 <MudSelectItem Value="@p.Id">@p.Name (@p.Sku)</MudSelectItem>
@@ -152,16 +167,16 @@
 
         <MudGrid>
             <MudItem xs="6">
-                <MudNumericField T="decimal" @bind-Value="_poQty" Label="Quantité" Min="1" Class="mb-2" />
+                <MudNumericField T="decimal" @bind-Value="_poQty" Label="@(L.IsFrench ? "Quantité" : "Quantity")" Min="1" Class="mb-2" />
             </MudItem>
             <MudItem xs="6">
-                <MudNumericField T="decimal" @bind-Value="_poUnitPrice" Label="Prix Unitaire (FCFA)" Min="0" Class="mb-2" />
+                <MudNumericField T="decimal" @bind-Value="_poUnitPrice" Label="@(L.IsFrench ? "Prix Unitaire (FCFA)" : "Unit Price (FCFA)")" Min="0" Class="mb-2" />
             </MudItem>
         </MudGrid>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => _poDialogOpen = false">Annuler</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitPoAsync">Créer le bon</MudButton>
+        <MudButton OnClick="() => _poDialogOpen = false">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitPoAsync">@L.T("Common.Create")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -174,7 +189,6 @@
 
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
 
-    // Dialogue Fournisseur
     private bool _supplierDialogOpen;
     private string _supName = "";
     private string? _supContact;
@@ -182,7 +196,6 @@
     private string? _supEmail;
     private int _supLeadTime = 3;
 
-    // Dialogue Bon de Commande
     private bool _poDialogOpen;
     private Guid _poSupplierId;
     private Guid _poProductId;
@@ -191,11 +204,42 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadDataAsync();
+        L.OnChange += HandleStateChanged;
+        Session.OnChange += HandleSessionChanged;
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            await LoadDataAsync();
+        }
+        else
+        {
+            _loadingSuppliers = false;
+            _loadingOrders = false;
+        }
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async void HandleSessionChanged()
+    {
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            await InvokeAsync(LoadDataAsync);
+        }
+        else
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        L.OnChange -= HandleStateChanged;
+        Session.OnChange -= HandleSessionChanged;
     }
 
     private async Task LoadDataAsync()
     {
+        if (!Session.IsAuthenticated) return;
         _loadingSuppliers = true;
         _loadingOrders = true;
 
@@ -213,6 +257,7 @@
 
         _loadingSuppliers = false;
         _loadingOrders = false;
+        await InvokeAsync(StateHasChanged);
     }
 
     private void OpenCreateSupplierDialog()
@@ -229,7 +274,7 @@
     {
         if (string.IsNullOrWhiteSpace(_supName))
         {
-            Snackbar.Add("Le nom du fournisseur est obligatoire", Severity.Warning);
+            Snackbar.Add(L.IsFrench ? "Le nom du fournisseur est obligatoire" : "Supplier name is required", Severity.Warning);
             return;
         }
 
@@ -237,13 +282,13 @@
         var res = await Api.CreateSupplierAsync(req);
         if (res.IsSuccess)
         {
-            Snackbar.Add("Fournisseur ajouté avec succès !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Fournisseur ajouté avec succès !" : "Supplier added!", Severity.Success);
             _supplierDialogOpen = false;
             await LoadDataAsync();
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur lors de la création", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur lors de la création" : "Creation failed"), Severity.Error);
         }
     }
 
@@ -251,12 +296,12 @@
     {
         if (!_suppliers.Any())
         {
-            Snackbar.Add("Veuillez d'abord créer un fournisseur.", Severity.Warning);
+            Snackbar.Add(L.IsFrench ? "Veuillez d'abord créer un fournisseur." : "Create a supplier first.", Severity.Warning);
             return;
         }
         if (!_availableProducts.Any())
         {
-            Snackbar.Add("Aucun produit trouvé en stock.", Severity.Warning);
+            Snackbar.Add(L.IsFrench ? "Aucun produit trouvé en stock." : "No products found in stock.", Severity.Warning);
             return;
         }
 
@@ -273,19 +318,19 @@
         var req = new CreatePurchaseOrderRequest(
             _poSupplierId,
             DateOnly.FromDateTime(DateTime.Today.AddDays(4)),
-            "Commande approvisionnement pressing",
+            L.IsFrench ? "Commande approvisionnement pressing" : "Dry cleaning supply order",
             new[] { line });
 
         var res = await Api.CreatePurchaseOrderAsync(req);
         if (res.IsSuccess)
         {
-            Snackbar.Add("Bon de commande créé avec succès !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Bon de commande créé avec succès !" : "Purchase order created!", Severity.Success);
             _poDialogOpen = false;
             await LoadDataAsync();
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur lors de la création du bon", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur lors de la création du bon" : "Creation failed"), Severity.Error);
         }
     }
 
@@ -294,12 +339,12 @@
         var res = await Api.SendPurchaseOrderAsync(order.Id);
         if (res.IsSuccess)
         {
-            Snackbar.Add($"Bon {order.Number} envoyé au fournisseur !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? $"Bon {order.Number} envoyé au fournisseur !" : $"Order {order.Number} sent to supplier!", Severity.Success);
             await LoadDataAsync();
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur d'envoi", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur d'envoi" : "Send failed"), Severity.Error);
         }
     }
 
@@ -311,12 +356,12 @@
         var res = await Api.ReceivePurchaseOrderAsync(order.Id, req);
         if (res.IsSuccess)
         {
-            Snackbar.Add($"Bon {order.Number} réceptionné ! Le stock a été mis à jour automatiquement.", Severity.Success);
+            Snackbar.Add(L.IsFrench ? $"Bon {order.Number} réceptionné ! Le stock a été mis à jour automatiquement." : $"Order {order.Number} received! Stock updated automatically.", Severity.Success);
             await LoadDataAsync();
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur lors de la réception", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur lors de la réception" : "Receiving failed"), Severity.Error);
         }
     }
 }

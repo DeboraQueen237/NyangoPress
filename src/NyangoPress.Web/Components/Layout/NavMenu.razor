@@ -30,17 +30,17 @@
         <MudNavGroup Title="@L.T("Nav.GroupWorkshop")" Icon="@Icons.Material.Filled.PrecisionManufacturing" Expanded="true">
             <MudNavLink Href="/production" Icon="@Icons.Material.Filled.ViewKanban">@L.T("Nav.Production")</MudNavLink>
             <MudNavLink Href="/storage" Icon="@Icons.Material.Filled.Inventory2">@L.T("Nav.Storage")</MudNavLink>
-            <MudNavLink Href="/stain-guide" Icon="@Icons.Material.Filled.AutoFixHigh">Détachage</MudNavLink>
+            <MudNavLink Href="/stain-guide" Icon="@Icons.Material.Filled.AutoFixHigh">@L.T("Nav.StainGuide")</MudNavLink>
         </MudNavGroup>
     }
 
     @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager, Roles.Operator))
     {
-        <MudNavGroup Title="Stocks & Fournisseurs" Icon="@Icons.Material.Filled.Inventory" Expanded="false">
-            <MudNavLink Href="/inventory" Icon="@Icons.Material.Filled.Category">Stocks</MudNavLink>
+        <MudNavGroup Title="@L.T("Nav.GroupStock")" Icon="@Icons.Material.Filled.Inventory" Expanded="false">
+            <MudNavLink Href="/inventory" Icon="@Icons.Material.Filled.Category">@L.T("Nav.Inventory")</MudNavLink>
             @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager))
             {
-                <MudNavLink Href="/suppliers" Icon="@Icons.Material.Filled.LocalShipping">Fournisseurs</MudNavLink>
+                <MudNavLink Href="/suppliers" Icon="@Icons.Material.Filled.LocalShipping">@L.T("Nav.Suppliers")</MudNavLink>
             }
         </MudNavGroup>
     }
