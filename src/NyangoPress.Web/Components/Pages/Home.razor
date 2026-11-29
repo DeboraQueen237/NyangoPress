@@ -1,7 +1,205 @@
-﻿@page "/"
+@page "/dashboard"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
 
-<PageTitle>Home</PageTitle>
+<PageTitle>NyangoPress — @L.T("Home.WelcomeTitle")</PageTitle>
 
-<h1>Hello, world!</h1>
+<MudPaper Elevation="2" Class="pa-5 pa-sm-7 mb-5 rounded-xl np-hero-gradient">
+    <div class="d-flex flex-wrap justify-space-between align-center gap-4">
+        <div style="max-width:680px;">
+            <MudChip T="string" Size="Size.Small" Style="background:rgba(244,185,66,0.22);color:#F4B942;font-weight:700;" Class="mb-2">
+                @L.T("Home.Badge")
+            </MudChip>
+            <MudText Typo="Typo.h4" Style="color:#FFFFFF;font-weight:700;">@L.T("Home.WelcomeTitle")</MudText>
+            <MudText Typo="Typo.body1" Class="mt-2" Style="color:rgba(255,255,255,0.88);">
+                @L.T("Home.WelcomeSubtitle")
+            </MudText>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Tertiary" StartIcon="@Icons.Material.Filled.AddShoppingCart"
+                           Href="/orders/new" Style="color:#0B3C5D;font-weight:700;">
+                    @L.T("Nav.NewOrder")
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Style="color:#FFFFFF;border-color:rgba(255,255,255,0.5);"
+                           StartIcon="@Icons.Material.Filled.TrackChanges" Href="/suivi">
+                    @L.T("Nav.PublicPortal")
+                </MudButton>
+            </div>
+        </div>
+        <img src="/branding/logo-icon.svg" alt="NyangoPress" class="d-none d-md-block" style="height:108px;width:108px;border-radius:22px;box-shadow:0 12px 28px rgba(0,0,0,0.25);" />
+    </div>
+</MudPaper>
 
-Welcome to your new app.
+@if (!Session.IsAuthenticated)
+{
+    <NpCard Title="@L.T("Home.QuickRoles")" Icon="@Icons.Material.Filled.AdminPanelSettings" Class="mb-5">
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+            @L.T("Home.SelectRoleHint")
+        </MudText>
+        <div class="d-flex flex-wrap gap-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PointOfSale"
+                       OnClick="@(() => QuickLoginAsync(Roles.Cashier))">
+                @L.T("Role.CashierDemo")
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PrecisionManufacturing"
+                       OnClick="@(() => QuickLoginAsync(Roles.Operator))">
+                @L.T("Role.OperatorDemo")
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Info" StartIcon="@Icons.Material.Filled.TwoWheeler"
+                       OnClick="@(() => QuickLoginAsync(Roles.Driver))">
+                @L.T("Role.DriverDemo")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ManageAccounts"
+                       OnClick="@(() => QuickLoginAsync(Roles.Manager))">
+                @L.T("Role.ManagerDemo")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Security"
+                       OnClick="@(() => QuickLoginAsync(Roles.Admin))">
+                @L.T("Role.AdminDemo")
+            </MudButton>
+        </div>
+    </NpCard>
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-5">
+        <MudItem xs="12" sm="6" md="3">
+            <NpKpiCard Label="@L.T("Home.ActiveOrders")" Value="@_ordersCount.ToString()" Icon="@Icons.Material.Filled.ReceiptLong" Color="Color.Primary" Subtext="@L.T("Home.KpiOrdersSub")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <NpKpiCard Label="@L.T("Home.ProductionQueue")" Value="@_productionCount.ToString()" Icon="@Icons.Material.Filled.ViewKanban" Color="Color.Secondary" Subtext="@L.T("Home.KpiProdSub")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <NpKpiCard Label="@L.T("Home.PendingDeliveries")" Value="@_deliveriesCount.ToString()" Icon="@Icons.Material.Filled.LocalShipping" Color="Color.Info" Subtext="@L.T("Home.KpiDelivSub")" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <NpKpiCard Label="@L.T("Home.AuctionLots")" Value="@_auctionLotsCount.ToString()" Icon="@Icons.Material.Filled.Gavel" Color="Color.Warning" Subtext="@L.T("Home.KpiAuctionSub")" />
+        </MudItem>
+    </MudGrid>
+}
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" sm="6" md="4">
+        <NpCard Title="@L.T("Home.ModCustomersTitle")" Icon="@Icons.Material.Filled.People" Class="np-card-hover">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @L.T("Home.ModCustomersDesc")
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/customers" EndIcon="@Icons.Material.Filled.ArrowForward">
+                @L.T("Nav.Customers")
+            </MudButton>
+        </NpCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="4">
+        <NpCard Title="@L.T("Home.ModOrdersTitle")" Icon="@Icons.Material.Filled.PointOfSale" Class="np-card-hover">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @L.T("Home.ModOrdersDesc")
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/orders/new" EndIcon="@Icons.Material.Filled.ArrowForward">
+                @L.T("Nav.NewOrder")
+            </MudButton>
+        </NpCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="4">
+        <NpCard Title="@L.T("Home.ModProdTitle")" Icon="@Icons.Material.Filled.QrCodeScanner" Class="np-card-hover">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @L.T("Home.ModProdDesc")
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/production" EndIcon="@Icons.Material.Filled.ArrowForward">
+                @L.T("Nav.Production")
+            </MudButton>
+        </NpCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="4">
+        <NpCard Title="@L.T("Home.ModDelivTitle")" Icon="@Icons.Material.Filled.TwoWheeler" Class="np-card-hover">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @L.T("Home.ModDelivDesc")
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/delivery" EndIcon="@Icons.Material.Filled.ArrowForward">
+                @L.T("Nav.Delivery")
+            </MudButton>
+        </NpCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="4">
+        <NpCard Title="@L.T("Home.ModPortalTitle")" Icon="@Icons.Material.Filled.TrackChanges" Class="np-card-hover">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @L.T("Home.ModPortalDesc")
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/suivi" EndIcon="@Icons.Material.Filled.ArrowForward">
+                @L.T("Nav.PublicPortal")
+            </MudButton>
+        </NpCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="4">
+        <NpCard Title="@L.T("Home.ModAuctionTitle")" Icon="@Icons.Material.Filled.Gavel" Class="np-card-hover">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                @L.T("Home.ModAuctionDesc")
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/auctions" EndIcon="@Icons.Material.Filled.ArrowForward">
+                @L.T("Nav.Auctions")
+            </MudButton>
+        </NpCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _ordersCount;
+    private int _productionCount;
+    private int _deliveriesCount;
+    private int _auctionLotsCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleStateChanged;
+        if (Session.IsAuthenticated)
+        {
+            await LoadKpisAsync();
+        }
+    }
+
+    private async Task QuickLoginAsync(string role)
+    {
+        var res = await Api.DemoLoginAsync(role);
+        if (res.IsSuccess && res.Data is not null)
+        {
+            Snackbar.Add(L.T("Auth.SignedInAs", res.Data.User.DisplayName, res.Data.User.Role), Severity.Success);
+            await LoadKpisAsync();
+        }
+        else
+        {
+            Snackbar.Add(res.Error?.Message ?? L.T("Auth.SignInError"), Severity.Error);
+        }
+    }
+
+    private async Task LoadKpisAsync()
+    {
+        var orders = await Api.GetOrdersAsync(new OrderQueryParams(PageSize: 1));
+        if (orders.IsSuccess && orders.Data is not null) _ordersCount = orders.Data.TotalCount;
+
+        if (Session.HasAnyRole(Roles.Admin, Roles.Manager, Roles.Cashier, Roles.Operator))
+        {
+            var prod = await Api.GetProductionQueueAsync();
+            if (prod.IsSuccess && prod.Data is not null) _productionCount = prod.Data.Count;
+        }
+
+        var del = await Api.GetDeliveriesAsync();
+        if (del.IsSuccess && del.Data is not null) _deliveriesCount = del.Data.Count(d => d.Status != DeliveryStatus.Delivered && d.Status != DeliveryStatus.Cancelled);
+
+        if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            var lots = await Api.GetAuctionLotsAsync();
+            if (lots.IsSuccess && lots.Data is not null) _auctionLotsCount = lots.Data.Count;
+        }
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleStateChanged;
+}

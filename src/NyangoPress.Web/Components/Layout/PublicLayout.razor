@@ -1,0 +1,90 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthSessionService Session
+@inject LanguageService L
+
+<MudThemeProvider Theme="@NyangoPressTheme.Theme" IsDarkMode="@Session.IsDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<CascadingValue Value="L.CurrentLanguage" Name="CurrentLanguage">
+    <MudLayout>
+        <MudAppBar Elevation="1" Color="Color.Primary" Class="np-appbar">
+            <a href="/" class="d-flex align-center text-decoration-none">
+                <img src="/branding/logo-icon.svg" alt="NyangoPress" style="height:34px;width:34px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);" />
+                <MudText Typo="Typo.h6" Class="ml-2" Style="color:#FFFFFF;font-weight:700;">NyangoPress</MudText>
+            </a>
+            <MudSpacer />
+
+            <div class="np-pub-links d-none d-md-flex align-center gap-1">
+                <MudButton Href="/" Color="Color.Inherit">@L.T("Nav.Home")</MudButton>
+                <MudButton Href="/services" Color="Color.Inherit">@L.T("Public.Services")</MudButton>
+                <MudButton Href="/tarifs" Color="Color.Inherit">@L.T("Public.Pricing")</MudButton>
+                <MudButton Href="/apropos" Color="Color.Inherit">@L.T("Public.About")</MudButton>
+                <MudButton Href="/contact" Color="Color.Inherit">@L.T("Public.Contact")</MudButton>
+                <MudButton Href="/suivi" Color="Color.Inherit">@L.T("Nav.TrackShort")</MudButton>
+            </div>
+
+            <div class="d-md-none">
+                <MudMenu Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="Menu">
+                    <MudMenuItem Href="/">@L.T("Nav.Home")</MudMenuItem>
+                    <MudMenuItem Href="/services">@L.T("Public.Services")</MudMenuItem>
+                    <MudMenuItem Href="/tarifs">@L.T("Public.Pricing")</MudMenuItem>
+                    <MudMenuItem Href="/apropos">@L.T("Public.About")</MudMenuItem>
+                    <MudMenuItem Href="/contact">@L.T("Public.Contact")</MudMenuItem>
+                    <MudMenuItem Href="/suivi">@L.T("Nav.PublicPortal")</MudMenuItem>
+                    <MudMenuItem Href="/dashboard">@L.T("Public.StaffPortal")</MudMenuItem>
+                </MudMenu>
+            </div>
+
+            <div class="d-flex align-center gap-2 ml-2">
+                <NpLanguageSwitcher />
+                <MudIconButton Icon="@(Session.IsDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                               Color="Color.Inherit"
+                               OnClick="@(() => Session.ToggleDarkMode())"
+                               aria-label="@L.T("Common.DarkMode")" />
+                <MudButton Href="/suivi" Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Small"
+                           Style="color:#0B3C5D;font-weight:700;" Class="d-none d-sm-inline-flex">
+                    @L.T("Public.TrackOrPickup")
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Inherit" Href="/dashboard" Size="Size.Small"
+                           Style="border-color:rgba(255,255,255,0.4);" Class="d-none d-sm-inline-flex">
+                    @L.T("Public.StaffPortal")
+                </MudButton>
+            </div>
+        </MudAppBar>
+
+        <MudMainContent>
+            <MudContainer MaxWidth="MaxWidth.Large" Class="py-5 px-3 px-sm-5">
+                @Body
+            </MudContainer>
+
+            <footer class="np-footer mt-8 py-5" style="border-top:1px solid var(--mud-palette-lines-default);">
+                <MudContainer MaxWidth="MaxWidth.Large" Class="d-flex flex-wrap justify-space-between align-center gap-3">
+                    <a href="/" class="d-flex align-center text-decoration-none">
+                        <img src="/branding/logo-icon.svg" alt="NyangoPress" style="height:28px;width:28px;border-radius:6px;" />
+                        <MudText Typo="Typo.subtitle1" Class="ml-2" Style="font-weight:700;">NyangoPress</MudText>
+                    </a>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">© @DateTime.Now.Year NyangoPress · @L.T("App.Tagline")</MudText>
+                </MudContainer>
+            </footer>
+        </MudMainContent>
+    </MudLayout>
+</CascadingValue>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Session.OnChange += HandleStateChanged;
+        L.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.OnChange -= HandleStateChanged;
+        L.OnChange -= HandleStateChanged;
+    }
+}
