@@ -29,10 +29,13 @@ public sealed class NotificationMessageConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.TemplateKey).HasMaxLength(100).IsRequired();
         b.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-        b.Property(x => x.Priority).HasConversion<string>().HasMaxLength(10);
+        // Priorité stockée en entier (pas en texte) pour pouvoir trier : High (2) passe avant Normal (1).
+        b.Property(x => x.Priority);
         b.Property(x => x.Language).HasMaxLength(5);
         b.Property(x => x.RecipientName).HasMaxLength(200).IsRequired();
         b.Property(x => x.RecipientAddress).HasMaxLength(200).IsRequired();
+        b.Property(x => x.RecipientEmail).HasMaxLength(200);
+        b.Property(x => x.RecipientPhone).HasMaxLength(20);
         b.Property(x => x.Subject).HasMaxLength(200);
         b.Property(x => x.Body).HasMaxLength(4000).IsRequired();
         b.Property(x => x.VariablesJson).HasColumnType("jsonb");

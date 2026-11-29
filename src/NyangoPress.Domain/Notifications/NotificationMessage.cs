@@ -19,6 +19,11 @@ public class NotificationMessage : BaseEntity
     public string RecipientName { get; set; } = default!;
     /// <summary>E-mail, numéro E.164 (+237...) ou Id utilisateur pour InApp.</summary>
     public string RecipientAddress { get; set; } = default!;
+    /// <summary>Coordonnées complètes du destinataire, utilisées pour basculer vers un canal de secours.</summary>
+    public string? RecipientEmail { get; set; }
+    public string? RecipientPhone { get; set; }
+    /// <summary>Vrai si le canal a été choisi automatiquement : en cas d'échec on bascule WhatsApp → SMS → e-mail.</summary>
+    public bool AllowFallback { get; set; }
 
     // Contenu déjà rendu (on garde ce qui a réellement été envoyé)
     public string? Subject { get; set; }

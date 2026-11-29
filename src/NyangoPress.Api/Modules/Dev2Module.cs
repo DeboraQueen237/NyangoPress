@@ -39,7 +39,7 @@ namespace NyangoPress.Api.Extensions;
 /// </summary>
 public sealed class Dev2Module : IModule
 {
-    public int Order => 20;
+    public int Order => 60;
 
     public void AddServices(WebApplicationBuilder builder)
     {

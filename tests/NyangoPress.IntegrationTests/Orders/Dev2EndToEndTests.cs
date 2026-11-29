@@ -36,7 +36,9 @@ public sealed class NyangoPressApiFactory : WebApplicationFactory<Program>, IAsy
             {
                 ["ConnectionStrings:Default"] = "Host=localhost;Port=5433;Database=nyangopress_test;Username=nyango;Password=test",
                 ["Jwt:Key"] = "NYANGOPRESS_TEST_JWT_SIGNING_KEY_AT_LEAST_64_CHARS_LONG_FOR_HMAC_SHA256",
-                ["Database:AutoMigrate"] = "false"
+                ["Database:AutoMigrate"] = "false",
+                ["Notifications:UseFake"] = "true",
+                ["Inventory:UseFake"] = "true"
             });
         });
 
