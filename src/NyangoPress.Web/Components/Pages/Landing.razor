@@ -1,20 +1,19 @@
 @page "/"
 @layout PublicLayout
-@using NyangoPress.Web.Components.Layout
+@implements IDisposable
+@inject LanguageService L
 
 <PageTitle>NyangoPress</PageTitle>
 
-@* Provisoire : textes à passer dans les ressources FR/EN. *@
 <section class="np-section np-hero-grid">
     <div>
-        <MudText Typo="Typo.h1" GutterBottom="true">Vos vêtements méritent le meilleur soin.</MudText>
+        <MudText Typo="Typo.h1" GutterBottom="true">@L.T("Public.HeroTitle")</MudText>
         <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-6">
-            Lavage, repassage, nettoyage à sec et livraison à domicile, avec un suivi à chaque étape.
+            @L.T("Public.HeroSubtitle")
         </MudText>
         <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3">
-            <MudButton Href="/services" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large">Découvrir nos services</MudButton>
-            @* TODO : lier à la demande de collecte (DEL-07) quand elle existera *@
-            <MudButton Href="/contact" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Large">Réserver maintenant</MudButton>
+            <MudButton Href="/services" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large">@L.T("Public.DiscoverServices")</MudButton>
+            <MudButton Href="/suivi" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Large">@L.T("Public.BookPickup")</MudButton>
         </MudStack>
     </div>
     <div class="np-hero-tile" aria-hidden="true">
@@ -22,30 +21,37 @@
     </div>
 </section>
 
-@* Les étiquettes suspendues au rail mènent chacune vers sa page *@
 <div class="np-rail">
     <div class="np-rail-track" role="list">
-        @for (var i = 0; i < _links.Length; i++)
-        {
-            var l = _links[i];
-            <a class="np-tag np-tag-wide" href="@l.Href" role="listitem" style="--tag:@l.Color; --i:@i; text-decoration:none">
-                <span class="np-tag-string"></span>
-                <span class="np-tag-hole"></span>
-                <span class="np-tag-label">@l.Label</span>
-                <span class="np-tag-text">@l.Text</span>
-            </a>
-        }
+        <a class="np-tag np-tag-wide" href="/services" role="listitem" style="--tag:#0E7490; --i:0; text-decoration:none">
+            <span class="np-tag-string"></span>
+            <span class="np-tag-hole"></span>
+            <span class="np-tag-label">@L.T("Public.Services")</span>
+            <span class="np-tag-text">@(L.IsFrench ? "Lavage, repassage, nettoyage à sec." : "Wash, iron, dry cleaning.")</span>
+        </a>
+        <a class="np-tag np-tag-wide" href="/tarifs" role="listitem" style="--tag:#F4B942; --i:1; text-decoration:none">
+            <span class="np-tag-string"></span>
+            <span class="np-tag-hole"></span>
+            <span class="np-tag-label">@L.T("Public.Pricing")</span>
+            <span class="np-tag-text">@(L.IsFrench ? "Nos prix, simplement." : "Clear, transparent pricing.")</span>
+        </a>
+        <a class="np-tag np-tag-wide" href="/suivi" role="listitem" style="--tag:#19B5C6; --i:2; text-decoration:none">
+            <span class="np-tag-string"></span>
+            <span class="np-tag-hole"></span>
+            <span class="np-tag-label">@L.T("Nav.TrackShort")</span>
+            <span class="np-tag-text">@(L.IsFrench ? "Suivi GPS & Collecte en ligne." : "Live GPS & Online pickup.")</span>
+        </a>
+        <a class="np-tag np-tag-wide" href="/contact" role="listitem" style="--tag:#16A34A; --i:3; text-decoration:none">
+            <span class="np-tag-string"></span>
+            <span class="np-tag-hole"></span>
+            <span class="np-tag-label">@L.T("Public.Contact")</span>
+            <span class="np-tag-text">@(L.IsFrench ? "Où nous trouver." : "Where to find us.")</span>
+        </a>
     </div>
 </div>
 
 @code {
-    private record Entry(string Label, string Text, string Href, string Color);
-
-    private static readonly Entry[] _links =
-    {
-        new("Nos services", "Lavage, repassage, nettoyage à sec.", "/services", "#0E7490"),
-        new("Tarifs", "Nos prix, simplement.", "/tarifs", "#F4B942"),
-        new("À propos", "Comment ça marche.", "/apropos", "#19B5C6"),
-        new("Contact", "Où nous trouver.", "/contact", "#16A34A")
-    };
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
 }

@@ -1,16 +1,17 @@
 @page "/caisse"
+@implements IDisposable
 @inject ISnackbar Snackbar
+@inject LanguageService L
 
-<PageTitle>Caisse</PageTitle>
+<PageTitle>@L.T("Nav.PosShort")</PageTitle>
 
-@* Provisoire : textes à passer dans les ressources FR/EN. *@
-<MudText Typo="Typo.h4" GutterBottom="true">Nouveau dépôt</MudText>
+<MudText Typo="Typo.h4" GutterBottom="true">@L.T("Nav.NewOrder")</MudText>
 
 <div class="np-pos">
     <div>
         <MudTextField @bind-Value="_search"
                       Immediate="true"
-                      Placeholder="Rechercher un habit"
+                      Placeholder="@L.T("Common.Search")"
                       Variant="Variant.Outlined"
                       Margin="Margin.Dense"
                       Adornment="Adornment.Start"
@@ -58,23 +59,23 @@
                     </div>
 
                     <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
-                               OnClick="() => Add(garment)">Ajouter</MudButton>
+                               OnClick="() => Add(garment)">@(L.IsFrench ? "Ajouter" : "Add")</MudButton>
                 </MudPaper>
             }
         </div>
 
         @if (!Filtered().Any())
         {
-            <MudText Color="Color.Secondary">Aucun habit ne correspond à la recherche.</MudText>
+            <MudText Color="Color.Secondary">@L.T("Common.Empty")</MudText>
         }
     </div>
 
     <MudPaper Elevation="1" Class="np-recap np-stitch pa-4">
-        <MudText Typo="Typo.h6" GutterBottom="true">Récapitulatif</MudText>
+        <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Récapitulatif" : "Summary")</MudText>
 
         @if (_lines.Count == 0)
         {
-            <MudText Typo="Typo.body2" Color="Color.Secondary">Aucun article pour l'instant.</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Common.Empty")</MudText>
         }
         else
         {
@@ -88,22 +89,24 @@
                     </div>
                     <div class="np-line-qty">× @line.Qty</div>
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
-                                   OnClick="() => Remove(line)" />
+                                   OnClick="() => Remove(line)" aria-label="@L.T("Common.Delete")" />
                 </div>
             }
 
             <MudDivider Class="my-3" />
-            <div class="np-total"><span>Articles</span><strong>@TotalItems</strong></div>
-            @* TODO : afficher le total renvoyé par IPricingService (Dev 3). Aucun calcul de prix ici. *@
-            <div class="np-total"><span>Total</span><span>Calculé par le serveur</span></div>
+            <div class="np-total"><span>@L.T("Orders.Items")</span><strong>@TotalItems</strong></div>
+            <div class="np-total"><span>Total</span><span>@(L.IsFrench ? "Calculé par le serveur" : "Calculated by server")</span></div>
 
             <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-2"
-                       OnClick="Next">Continuer : photos et défauts</MudButton>
+                       Href="/orders/new">@(L.IsFrench ? "Continuer : caisse complète" : "Continue: full POS wizard")</MudButton>
         }
     </MudPaper>
 </div>
 
 @code {
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
     private class Line
     {
         public required GarmentType Type { get; init; }

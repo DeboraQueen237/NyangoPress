@@ -1,0 +1,276 @@
+@page "/customers/{Id:guid}"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress — @L.T("Customers.History")</PageTitle>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_history is null)
+{
+    <MudAlert Severity="Severity.Error">@L.T("Customers.NotFound")</MudAlert>
+}
+else
+{
+    var c = _history.Customer;
+    <NpPageHeader Title="@($"{c.CustomerCode} · {c.FullName}")" Subtitle="@($"{c.Phone} · {c.Address}")" Icon="@Icons.Material.Filled.Person">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" Href="/customers" StartIcon="@Icons.Material.Filled.ArrowBack">@L.T("Common.Back")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/orders/new?customerId={c.Id}")" StartIcon="@Icons.Material.Filled.AddShoppingCart">
+                @L.T("Orders.New")
+            </MudButton>
+        </Actions>
+    </NpPageHeader>
+
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="4">
+            <NpKpiCard Label="@L.T("Customers.TotalPaid")" Value="@($"{_history.TotalSpentFcfa:N0} {L.T("Common.Fcfa")}")" Icon="@Icons.Material.Filled.Payments" Color="Color.Success" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <NpKpiCard Label="@L.T("Customers.Balance")" Value="@($"{_history.TotalOutstandingFcfa:N0} {L.T("Common.Fcfa")}")" Icon="@Icons.Material.Filled.AccountBalanceWallet" Color="Color.Error" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <NpKpiCard Label="@L.T("Customers.Loyalty")" Value="@($"{c.LoyaltyPoints} pts · {c.NyangoTokens} {(L.IsFrench ? "jetons" : "tokens")}")" Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" />
+        </MudItem>
+    </MudGrid>
+
+    <MudTabs Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
+        <MudTabPanel Text="@L.T("Customers.History")" Icon="@Icons.Material.Filled.History">
+            <MudText Typo="Typo.h6" Class="mb-2">@L.T("Nav.Orders") (@_history.Orders.Count)</MudText>
+            <MudTable Items="_history.Orders" Dense="true" Hover="true" Class="mb-5">
+                <HeaderContent>
+                    <MudTh>@L.T("Orders.Ticket")</MudTh>
+                    <MudTh>Date</MudTh>
+                    <MudTh>@L.T("Orders.Items")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
+                    <MudTh>Total</MudTh>
+                    <MudTh>@L.T("Customers.Balance")</MudTh>
+                    <MudTh></MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd><b>@context.TicketNumber</b></MudTd>
+                    <MudTd>@context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd>@context.ItemsCount</MudTd>
+                    <MudTd><NpStatusBadge Status="context.Status" /></MudTd>
+                    <MudTd>@context.TotalFcfa.ToString("N0") @L.T("Common.Fcfa")</MudTd>
+                    <MudTd>@context.BalanceFcfa.ToString("N0") @L.T("Common.Fcfa")</MudTd>
+                    <MudTd><MudButton Size="Size.Small" Href="@($"/orders/{context.OrderId}")">@L.T("Common.View")</MudButton></MudTd>
+                </RowTemplate>
+            </MudTable>
+
+            @if (_history.Claims.Count > 0)
+            {
+                <MudText Typo="Typo.h6" Class="mb-2">@L.T("Orders.Claims") (@_history.Claims.Count)</MudText>
+                <MudTable Items="_history.Claims" Dense="true">
+                    <HeaderContent>
+                        <MudTh>@L.T("Orders.Ticket")</MudTh>
+                        <MudTh>@(L.IsFrench ? "Titre" : "Title")</MudTh>
+                        <MudTh>@L.T("Common.Status")</MudTh>
+                        <MudTh>@(L.IsFrench ? "Geste" : "Goodwill")</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.TicketNumber</MudTd>
+                        <MudTd>@context.Title</MudTd>
+                        <MudTd><NpStatusBadge Status="context.Status" /></MudTd>
+                        <MudTd>@(context.GoodwillAmountFcfa?.ToString("N0") ?? "-") @L.T("Common.Fcfa")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudTabPanel>
+
+        <MudTabPanel Text="@L.T("Common.Edit")" Icon="@Icons.Material.Filled.Edit">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_editName" Label="@L.T("Customers.FullName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_editPhone" Label="@L.T("Customers.Phone")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_editWhatsApp" Label="@L.T("Customers.WhatsApp")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_editEmail" Label="@L.T("Customers.Email")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_editAddress" Label="@L.T("Customers.Address")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_editNotes" Label="@L.T("Customers.Notes")" Lines="2" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveCustomerAsync">@L.T("Common.Save")</MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="@L.T("Customers.Preferences")" Icon="@Icons.Material.Filled.NotificationsActive">
+            <MudStack Spacing="2" Style="max-width:480px;">
+                <MudSwitch @bind-Value="_prefWhatsApp" Label="@L.T("Customers.AllowWhatsApp")" Color="Color.Success" />
+                <MudSwitch @bind-Value="_prefSms" Label="@L.T("Customers.AllowSms")" Color="Color.Success" />
+                <MudSwitch @bind-Value="_prefEmail" Label="@L.T("Customers.AllowEmail")" Color="Color.Success" />
+                <MudSwitch @bind-Value="_prefMarketing" Label="@L.T("Customers.MarketingConsent")" Color="Color.Primary" />
+                <MudSwitch @bind-Value="_prefUnsubscribed" Label="@L.T("Customers.UnsubscribeAll")" Color="Color.Error" />
+                <MudSelect T="PreferredLanguage" @bind-Value="_prefLang" Label="@L.T("Customers.MsgLang")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelectItem Value="PreferredLanguage.Fr">Français</MudSelectItem>
+                    <MudSelectItem Value="PreferredLanguage.En">English</MudSelectItem>
+                </MudSelect>
+                <MudSelect T="ContactChannel" @bind-Value="_prefChannel" Label="@L.T("Customers.PrimaryChannel")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelectItem Value="ContactChannel.WhatsApp">WhatsApp</MudSelectItem>
+                    <MudSelectItem Value="ContactChannel.Sms">SMS</MudSelectItem>
+                    <MudSelectItem Value="ContactChannel.Email">@L.T("Customers.Email")</MudSelectItem>
+                </MudSelect>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SavePreferencesAsync">@L.T("Common.Save")</MudButton>
+            </MudStack>
+        </MudTabPanel>
+
+        @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            <MudTabPanel Text="@L.T("Customers.Contract")" Icon="@Icons.Material.Filled.Business">
+                <MudGrid Spacing="2" Style="max-width:640px;">
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_compName" Label="@L.T("Customers.CompanyName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_compTaxId" Label="@L.T("Customers.TaxId")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_compRccm" Label="@L.T("Customers.Rccm")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField T="decimal" @bind-Value="_compDiscount" Label="@L.T("Customers.DiscountPercent")" Min="0" Max="60" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField T="decimal" @bind-Value="_compCredit" Label="@L.T("Customers.CreditLimit")" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6" Class="d-flex align-center">
+                        <MudCheckBox @bind-Value="_compMonthly" Label="@L.T("Customers.MonthlyBilling")" />
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveContractAsync">@L.T("Customers.SaveContract")</MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudTabPanel>
+        }
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private CustomerHistoryDto? _history;
+    private bool _loading = true;
+
+    private string _editName = string.Empty;
+    private string _editPhone = string.Empty;
+    private string? _editWhatsApp;
+    private string? _editEmail;
+    private string? _editAddress;
+    private string? _editNotes;
+
+    private bool _prefWhatsApp;
+    private bool _prefSms;
+    private bool _prefEmail;
+    private bool _prefMarketing;
+    private bool _prefUnsubscribed;
+    private PreferredLanguage _prefLang;
+    private ContactChannel _prefChannel;
+
+    private string _compName = string.Empty;
+    private string? _compTaxId;
+    private string? _compRccm;
+    private decimal _compDiscount;
+    private decimal _compCredit;
+    private bool _compMonthly;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var res = await Api.GetCustomerHistoryAsync(Id);
+        _loading = false;
+        if (!res.IsSuccess || res.Data is null) return;
+
+        _history = res.Data;
+        var c = _history.Customer;
+        _editName = c.FullName;
+        _editPhone = c.Phone;
+        _editWhatsApp = c.WhatsAppNumber;
+        _editEmail = c.Email;
+        _editAddress = c.Address;
+        _editNotes = c.Notes;
+
+        _prefWhatsApp = c.ContactPreference.AllowWhatsApp;
+        _prefSms = c.ContactPreference.AllowSms;
+        _prefEmail = c.ContactPreference.AllowEmail;
+        _prefMarketing = c.ContactPreference.MarketingConsent;
+        _prefUnsubscribed = c.ContactPreference.UnsubscribedAll;
+        _prefLang = c.ContactPreference.PreferredLanguage;
+        _prefChannel = c.ContactPreference.PrimaryChannel;
+
+        if (c.CompanyContract is not null)
+        {
+            _compName = c.CompanyContract.CompanyName;
+            _compTaxId = c.CompanyContract.TaxId;
+            _compRccm = c.CompanyContract.RegistrationNumber;
+            _compDiscount = c.CompanyContract.NegotiatedDiscountPercent;
+            _compCredit = c.CompanyContract.CreditLimitFcfa;
+            _compMonthly = c.CompanyContract.MonthlyGroupBilling;
+        }
+        else
+        {
+            _compName = c.FullName;
+        }
+    }
+
+    private async Task SaveCustomerAsync()
+    {
+        if (_history is null) return;
+        var res = await Api.UpdateCustomerAsync(Id, new UpdateCustomerRequest(
+            _history.Customer.CustomerType, _editName, _editPhone, _editWhatsApp, _editEmail, _editAddress, _editNotes, _history.Customer.RowVersion));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.T("Customers.ProfileUpdated"), Severity.Success);
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task SavePreferencesAsync()
+    {
+        var res = await Api.UpdateCustomerPreferencesAsync(Id, new UpdateContactPreferenceRequest(
+            _prefWhatsApp, _prefSms, _prefEmail, _prefMarketing, _prefUnsubscribed, _prefLang, _prefChannel));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.T("Customers.PrefsSaved"), Severity.Success);
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task SaveContractAsync()
+    {
+        var res = await Api.UpsertCompanyContractAsync(Id, new UpsertCompanyContractRequest(
+            _compName, _compTaxId, _compRccm, _compDiscount, _compMonthly, _compCredit, null, null, true, null, null));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.T("Customers.ContractSaved"), Severity.Success);
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
+}

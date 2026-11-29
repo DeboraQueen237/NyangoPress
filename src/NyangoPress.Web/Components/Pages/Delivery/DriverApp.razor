@@ -1,0 +1,169 @@
+@page "/driver"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress — @L.T("Driver.Title")</PageTitle>
+
+<NpPageHeader Title="@L.T("Driver.Title")" Subtitle="@L.T("Driver.Subtitle")" Icon="@Icons.Material.Filled.TwoWheeler">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Info" StartIcon="@Icons.Material.Filled.MyLocation" OnClick="BroadcastGpsAsync">
+            @L.T("Driver.BroadcastGps")
+        </MudButton>
+    </Actions>
+</NpPageHeader>
+
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
+    </MudAlert>
+}
+else
+{
+    @if (_lastGps is not null)
+    {
+        <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">
+            @(L.IsFrench ? "Position diffusée en direct" : "Live position broadcasted") : @_lastGps.Latitude.ToString("F4"), @_lastGps.Longitude.ToString("F4") (@_lastGps.RecordedAt.ToLocalTime().ToString("HH:mm:ss"))
+        </MudAlert>
+    }
+
+    @if (_missions.Count == 0)
+    {
+        <NpCard><MudText Align="Align.Center" Class="py-6">@L.T("Common.Empty")</MudText></NpCard>
+    }
+    else
+    {
+        <MudStack Spacing="3">
+            @foreach (var m in _missions)
+            {
+                <MudPaper Elevation="2" Class="pa-4 rounded-xl" Style="border:1px solid var(--mud-palette-lines-default);">
+                    <div class="d-flex justify-space-between align-start mb-2">
+                        <div>
+                            <MudText Typo="Typo.h6" Style="font-weight:700;">@m.TicketNumber · @m.CustomerName</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@m.ZoneName — @m.Address</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Primary">@L.T("Customers.Phone") : @m.CustomerPhone · @(L.IsFrench ? "Créneau" : "Slot") : @(m.TimeSlot ?? "Standard")</MudText>
+                        </div>
+                        <NpStatusBadge Status="m.Status" />
+                    </div>
+
+                    @if (m.Status != DeliveryStatus.Delivered && m.Status != DeliveryStatus.Cancelled)
+                    {
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" StartIcon="@Icons.Material.Filled.PlayArrow"
+                                       OnClick="@(() => UpdateStatusAsync(m.Id, DeliveryStatus.EnRoute))">
+                                @L.T("Driver.Start")
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Medium" StartIcon="@Icons.Material.Filled.NearMe"
+                                       OnClick="@(() => UpdateStatusAsync(m.Id, DeliveryStatus.NearDestination))">
+                                @L.T("Driver.Nearby")
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Info" Size="Size.Medium" StartIcon="@Icons.Material.Filled.PinDrop"
+                                       OnClick="@(() => UpdateStatusAsync(m.Id, DeliveryStatus.Arrived))">
+                                @L.T("Driver.Arrived")
+                            </MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Medium" StartIcon="@Icons.Material.Filled.Verified"
+                                       OnClick="@(() => OpenDeliverDialog(m))">
+                                @L.T("Driver.Complete")
+                            </MudButton>
+                        </div>
+                    }
+                </MudPaper>
+            }
+        </MudStack>
+    }
+}
+
+<MudDialog @bind-Visible="_showDeliverDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Driver.CompleteModalTitle")</MudText></TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudTextField @bind-Value="_otpCode" Label="@L.T("Driver.OtpLabel")" Placeholder="ex: 4829"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="4" />
+            <NpPhotoCapture @bind-Photos="_proofPhotos" />
+            <NpSignaturePad @ref="_proofSigPad" Label="@(L.IsFrench ? "Signature du destinataire (optionnel si code ou photo)" : "Recipient signature (optional if OTP or photo)")" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _showDeliverDialog = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="CompleteDeliveryAsync">@L.T("Driver.ConfirmHandover")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private sealed record GeoPos(double Latitude, double Longitude, double? Accuracy);
+
+    private List<DeliveryOrderDto> _missions = [];
+    private DriverLocationDto? _lastGps;
+
+    private bool _showDeliverDialog;
+    private Guid _deliverId;
+    private string? _otpCode;
+    private List<string> _proofPhotos = [];
+    private NpSignaturePad? _proofSigPad;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        if (Session.IsAuthenticated) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var driverFilter = Session.Role == Roles.Driver ? Session.CurrentUser?.Id : null;
+        var res = await Api.GetDeliveriesAsync(null, driverFilter);
+        if (res.IsSuccess && res.Data is not null) _missions = res.Data.ToList();
+    }
+
+    private async Task UpdateStatusAsync(Guid id, DeliveryStatus status)
+    {
+        var res = await Api.UpdateDeliveryStatusAsync(id, new UpdateDeliveryStatusRequest(status));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add($"{L.T("Common.Status")} : {status}", Severity.Success);
+            await BroadcastGpsAsync();
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task BroadcastGpsAsync()
+    {
+        var pos = await JS.InvokeAsync<GeoPos>("nyangoPress.geolocation.getCurrentPosition");
+        var activeMission = _missions.FirstOrDefault(m => m.Status is DeliveryStatus.EnRoute or DeliveryStatus.Arrived or DeliveryStatus.NearDestination);
+        var res = await Api.BroadcastLocationAsync(new BroadcastLocationRequest(activeMission?.Id, pos.Latitude, pos.Longitude, pos.Accuracy));
+        if (res.IsSuccess)
+        {
+            _lastGps = res.Data;
+            Snackbar.Add(L.IsFrench ? "Position GPS transmise en temps réel !" : "GPS coordinates broadcasted!", Severity.Info);
+        }
+    }
+
+    private void OpenDeliverDialog(DeliveryOrderDto m)
+    {
+        _deliverId = m.Id;
+        _otpCode = null;
+        _proofPhotos = [];
+        _showDeliverDialog = true;
+    }
+
+    private async Task CompleteDeliveryAsync()
+    {
+        var sig = _proofSigPad is not null ? await _proofSigPad.CaptureDataUrlAsync() : null;
+        var res = await Api.CompleteDeliveryAsync(_deliverId, new CompleteDeliveryRequest(_otpCode, _proofPhotos.FirstOrDefault(), sig));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.IsFrench ? "Livraison confirmée avec succès !" : "Delivery confirmed!", Severity.Success);
+            _showDeliverDialog = false;
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
+}
