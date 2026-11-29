@@ -12,7 +12,7 @@ public static class TrackingEndpoints
         var group = app.MapGroup("/api/public")
             .WithTags("PublicPortal")
             .AllowAnonymous()
-            .RequireRateLimiting("PublicTracking");
+            .RequireRateLimiting("public");
 
         group.MapGet("/tracking/{ticketNumber}", async (
             string ticketNumber,
@@ -31,7 +31,7 @@ public static class TrackingEndpoints
         {
             var res = await service.SubmitPickupRequestAsync(request, ct);
             return res.IsSuccess
-                ? Results.Created($"/api/public/pickup-requests/{res.Value!.Id}", res.Value)
+                ? Results.Created($"/api/public/pickup-requests/{res.Value.Id}", res.Value)
                 : res.ToHttpResult();
         });
 

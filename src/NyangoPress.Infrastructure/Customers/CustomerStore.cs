@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using NyangoPress.Application.Common;
 using NyangoPress.Application.Customers;
 using NyangoPress.Domain.Customers;
+using NyangoPress.Domain.Delivery;
+using NyangoPress.Domain.Orders;
 using NyangoPress.Infrastructure.Persistence;
 using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Customers;
@@ -12,7 +14,7 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
 {
     public Task<Customer?> GetByIdAsync(Guid id, bool includeDetails = true, CancellationToken ct = default)
     {
-        IQueryable<Customer> query = db.Customers;
+        IQueryable<Customer> query = db.Set<Customer>();
         if (includeDetails)
         {
             query = query
@@ -23,12 +25,12 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
         return query.FirstOrDefaultAsync(c => c.Id == id, ct);
     }
 
-    public async Task<PagedResult<CustomerSummaryDto>> SearchAsync(CustomerQueryParams query, CancellationToken ct = default)
+    public async Task<NyangoPress.Shared.Common.PagedResult<CustomerSummaryDto>> SearchAsync(CustomerQueryParams query, CancellationToken ct = default)
     {
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
-        var q = db.Customers
+        var q = db.Set<Customer>()
             .AsNoTracking()
             .Include(c => c.ContactPreference)
             .AsQueryable();
@@ -83,7 +85,7 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
                 c.RowVersion))
             .ToListAsync(ct);
 
-        return new PagedResult<CustomerSummaryDto>(items, totalCount, page, pageSize);
+        return new NyangoPress.Shared.Common.PagedResult<CustomerSummaryDto>(items, totalCount, page, pageSize);
     }
 
     public async Task<IReadOnlyList<Customer>> FindPotentialDuplicatesAsync(
@@ -95,7 +97,7 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
         var normPhone = Customer.NormalizePhoneDigits(phone);
         var normName = Customer.NormalizeText(fullName);
 
-        var q = db.Customers.AsNoTracking().AsQueryable();
+        var q = db.Set<Customer>().AsNoTracking().AsQueryable();
         if (excludeCustomerId.HasValue)
             q = q.Where(c => c.Id != excludeCustomerId.Value);
 
@@ -106,13 +108,14 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
             .Where(c =>
                 (!string.IsNullOrEmpty(normPhone) && c.NormalizedPhone == normPhone) ||
                 (!string.IsNullOrEmpty(normName) && c.NormalizedName == normName))
+            .OrderBy(c => c.FullName)
             .Take(10)
             .ToListAsync(ct);
     }
 
     public async Task<CustomerHistoryDto?> GetHistoryAsync(Guid customerId, CancellationToken ct = default)
     {
-        var customer = await db.Customers
+        var customer = await db.Set<Customer>()
             .AsNoTracking()
             .Include(c => c.ContactPreference)
             .Include(c => c.CompanyContract)
@@ -120,7 +123,7 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
 
         if (customer is null) return null;
 
-        var orders = await db.Orders
+        var orders = await db.Set<Order>()
             .AsNoTracking()
             .Where(o => o.CustomerId == customerId)
             .OrderByDescending(o => o.CreatedAt)
@@ -136,7 +139,7 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
                 o.Items.Count))
             .ToListAsync(ct);
 
-        var claims = await db.Claims
+        var claims = await db.Set<Claim>()
             .AsNoTracking()
             .Include(cl => cl.Order)
             .Where(cl => cl.Order != null && cl.Order.CustomerId == customerId)
@@ -163,21 +166,21 @@ public sealed class CustomerStore(AppDbContext db) : ICustomerStore
     }
 
     public Task AddAsync(Customer customer, CancellationToken ct = default)
-        => db.Customers.AddAsync(customer, ct).AsTask();
+        => db.Set<Customer>().AddAsync(customer, ct).AsTask();
 
     public async Task ReassignOrdersToCustomerAsync(Guid sourceCustomerId, Guid targetCustomerId, CancellationToken ct = default)
     {
-        var orders = await db.Orders.Where(o => o.CustomerId == sourceCustomerId).ToListAsync(ct);
+        var orders = await db.Set<Order>().Where(o => o.CustomerId == sourceCustomerId).ToListAsync(ct);
         foreach (var order in orders)
             order.CustomerId = targetCustomerId;
 
-        var deliveries = await db.DeliveryOrders.Where(d => d.CustomerId == sourceCustomerId).ToListAsync(ct);
+        var deliveries = await db.Set<DeliveryOrder>().Where(d => d.CustomerId == sourceCustomerId).ToListAsync(ct);
         foreach (var delivery in deliveries)
             delivery.CustomerId = targetCustomerId;
     }
 
     public async Task<IReadOnlyList<Customer>> GetAllForExportAsync(CancellationToken ct = default)
-        => await db.Customers
+        => await db.Set<Customer>()
             .AsNoTracking()
             .Include(c => c.ContactPreference)
             .OrderBy(c => c.CustomerCode)

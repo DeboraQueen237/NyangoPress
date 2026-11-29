@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Delivery;
 
-public class DeliveryTour : BaseEntity
+public class DeliveryTour : Dev2Entity
 {
     public string TourCode { get; set; } = string.Empty;
     public Guid DriverId { get; set; }

@@ -1,4 +1,5 @@
 @page "/delivery"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -8,47 +9,47 @@
 
 <NpPageHeader Title="@L.T("Delivery.Title")" Subtitle="@L.T("Delivery.Subtitle")" Icon="@Icons.Material.Filled.Route">
     <Actions>
-        <MudButton Variant="Variant.Outlined" Href="/driver" StartIcon="@Icons.Material.Filled.TwoWheeler">Vue Livreur</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="/driver" StartIcon="@Icons.Material.Filled.TwoWheeler">@L.T("Delivery.DriverView")</MudButton>
         <MudButton Variant="Variant.Outlined" OnClick="LoadAsync" StartIcon="@Icons.Material.Filled.Refresh">@L.T("Common.Refresh")</MudButton>
     </Actions>
 </NpPageHeader>
 
 @if (!Session.IsAuthenticated)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">Connectez-vous pour gérer la logistique de livraison.</MudAlert>
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">@L.T("Common.SignInRequired")</MudAlert>
 }
 else
 {
     <MudTabs Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
-        <MudTabPanel Text="@($"Missions ({_deliveries.Count})")" Icon="@Icons.Material.Filled.LocalShipping">
+        <MudTabPanel Text="@($"{L.T("Delivery.MissionsTab")} ({_deliveries.Count})")" Icon="@Icons.Material.Filled.LocalShipping">
             <MudTable Items="_deliveries" Dense="true" Hover="true">
                 <HeaderContent>
-                    <MudTh>Ticket</MudTh>
-                    <MudTh>Client</MudTh>
-                    <MudTh>Zone & Adresse</MudTh>
-                    <MudTh>Livreur</MudTh>
-                    <MudTh>Statut</MudTh>
-                    <MudTh>Code OTP</MudTh>
-                    <MudTh>Actions</MudTh>
+                    <MudTh>@L.T("Orders.Ticket")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Client" : "Customer")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Zone & Adresse" : "Zone & Address")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Livreur" : "Driver")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Code OTP" : "OTP Code")</MudTh>
+                    <MudTh>@L.T("Common.Actions")</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd><b>@context.TicketNumber</b></MudTd>
                     <MudTd>@context.CustomerName<br /><small>@context.CustomerPhone</small></MudTd>
                     <MudTd>@context.ZoneName<br /><small>@context.Address</small></MudTd>
-                    <MudTd>@(context.DriverName ?? "Non affecté")</MudTd>
+                    <MudTd>@(context.DriverName ?? (L.IsFrench ? "Non affecté" : "Unassigned"))</MudTd>
                     <MudTd><NpStatusBadge Status="context.Status" /></MudTd>
                     <MudTd><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.OtpCodeForStaffPreview</MudChip></MudTd>
                     <MudTd>
-                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => OpenAssign(context))">Affecter</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => OpenAssign(context))">@L.T("Delivery.AssignDriver")</MudButton>
                     </MudTd>
                 </RowTemplate>
             </MudTable>
         </MudTabPanel>
 
-        <MudTabPanel Text="@($"Tournées ({_tours.Count})")" Icon="@Icons.Material.Filled.AltRoute">
+        <MudTabPanel Text="@($"{L.T("Delivery.ToursTab")} ({_tours.Count})")" Icon="@Icons.Material.Filled.AltRoute">
             <div class="mb-3">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="CreateDemoTourAsync">
-                    Créer tournée avec missions en attente
+                    @L.T("Delivery.CreateTour")
                 </MudButton>
             </div>
             <MudStack Spacing="3">
@@ -58,11 +59,11 @@ else
                         <HeaderActions>
                             @if (!tour.IsStarted)
                             {
-                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => StartTourAsync(tour.Id))">Démarrer tournée</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => StartTourAsync(tour.Id))">@L.T("Delivery.StartTour")</MudButton>
                             }
                             else
                             {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Success">En cours</MudChip>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success">@(L.IsFrench ? "En cours" : "Active")</MudChip>
                             }
                         </HeaderActions>
                         <ChildContent>
@@ -70,7 +71,7 @@ else
                             {
                                 <div class="d-flex justify-space-between align-center py-2" style="border-bottom:1px solid var(--mud-palette-lines-default);">
                                     <div>
-                                        <b>Arrêt #@stop.StopSequence · @stop.TicketNumber</b> — @stop.CustomerName (@stop.Address)
+                                        <b>@(L.IsFrench ? "Arrêt" : "Stop") #@stop.StopSequence · @stop.TicketNumber</b> — @stop.CustomerName (@stop.Address)
                                     </div>
                                     <NpStatusBadge Status="stop.Status" />
                                 </div>
@@ -81,35 +82,35 @@ else
             </MudStack>
         </MudTabPanel>
 
-        <MudTabPanel Text="@($"Zones & Tarifs ({_zones.Count})")" Icon="@Icons.Material.Filled.Map">
+        <MudTabPanel Text="@($"{L.T("Delivery.ZonesTab")} ({_zones.Count})")" Icon="@Icons.Material.Filled.Map">
             @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-3" OnClick="@(() => _showZoneDialog = true)">Nouvelle zone</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-3" OnClick="@(() => _showZoneDialog = true)">@L.T("Delivery.NewZone")</MudButton>
             }
             <MudGrid Spacing="2">
                 @foreach (var z in _zones)
                 {
                     <MudItem xs="12" sm="6" md="4">
                         <NpCard Title="@z.Name" Icon="@Icons.Material.Filled.LocationOn">
-                            <MudText Typo="Typo.h6" Color="Color.Primary">@z.FeeFcfa.ToString("N0") FCFA</MudText>
+                            <MudText Typo="Typo.h6" Color="Color.Primary">@z.FeeFcfa.ToString("N0") @L.T("Common.Fcfa")</MudText>
                             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-1">@z.Districts</MudText>
-                            <MudText Typo="Typo.caption" Class="d-block mt-2">Créneaux : @z.TimeSlots · Délai min : @z.MinimumDelayHours h</MudText>
+                            <MudText Typo="Typo.caption" Class="d-block mt-2">@(L.IsFrench ? "Créneaux" : "Slots") : @z.TimeSlots · @(L.IsFrench ? "Délai min" : "Min delay") : @z.MinimumDelayHours h</MudText>
                         </NpCard>
                     </MudItem>
                 }
             </MudGrid>
         </MudTabPanel>
 
-        <MudTabPanel Text="@($"Collectes en ligne ({_pickupRequests.Count})")" Icon="@Icons.Material.Filled.MoveToInbox">
+        <MudTabPanel Text="@($"{L.T("Delivery.PickupsTab")} ({_pickupRequests.Count})")" Icon="@Icons.Material.Filled.MoveToInbox">
             <MudTable Items="_pickupRequests" Dense="true" Hover="true">
                 <HeaderContent>
-                    <MudTh>Référence</MudTh>
-                    <MudTh>Client</MudTh>
-                    <MudTh>Zone & Adresse</MudTh>
-                    <MudTh>Créneau</MudTh>
-                    <MudTh>Articles est.</MudTh>
-                    <MudTh>Statut</MudTh>
-                    <MudTh>Actions</MudTh>
+                    <MudTh>@(L.IsFrench ? "Référence" : "Reference")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Client" : "Customer")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Zone & Adresse" : "Zone & Address")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Créneau" : "Slot")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Articles est." : "Est. items")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
+                    <MudTh>@L.T("Common.Actions")</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd><b>@context.ReferenceCode</b></MudTd>
@@ -117,12 +118,12 @@ else
                     <MudTd>@context.ZoneName · @context.Address</MudTd>
                     <MudTd>@context.PreferredTimeSlot</MudTd>
                     <MudTd>@context.EstimatedItemsCount</MudTd>
-                    <MudTd>@context.Status</MudTd>
+                    <MudTd><NpStatusBadge Status="context.Status" /></MudTd>
                     <MudTd>
                         @if (context.Status == PickupRequestStatus.Pending)
                         {
-                            <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => ReviewPickupAsync(context.Id, true))">Approuver</MudButton>
-                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => ReviewPickupAsync(context.Id, false))">Refuser</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => ReviewPickupAsync(context.Id, true))">@L.T("Delivery.Approve")</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => ReviewPickupAsync(context.Id, false))">@L.T("Delivery.Reject")</MudButton>
                         }
                     </MudTd>
                 </RowTemplate>
@@ -132,29 +133,29 @@ else
 }
 
 <MudDialog @bind-Visible="_showAssignDialog" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Affecter un livreur</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Delivery.AssignModalTitle")</MudText></TitleContent>
     <DialogContent>
-        <MudTextField @bind-Value="_driverName" Label="Nom du livreur" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <MudTextField @bind-Value="_driverName" Label="@L.T("Delivery.DriverName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => _showAssignDialog = false)">Annuler</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ConfirmAssignAsync">Affecter</MudButton>
+        <MudButton OnClick="@(() => _showAssignDialog = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ConfirmAssignAsync">@L.T("Delivery.AssignDriver")</MudButton>
     </DialogActions>
 </MudDialog>
 
 <MudDialog @bind-Visible="_showZoneDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Nouvelle zone de livraison</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Delivery.NewZone")</MudText></TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudTextField @bind-Value="_zName" Label="Nom de zone" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudTextField @bind-Value="_zDistricts" Label="Quartiers couverts" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudNumericField T="decimal" @bind-Value="_zFee" Label="Tarif (FCFA)" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudTextField @bind-Value="_zSlots" Label="Créneaux horaires" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_zName" Label="@L.T("Delivery.ZoneName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_zDistricts" Label="@L.T("Delivery.Districts")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="decimal" @bind-Value="_zFee" Label="@L.T("Delivery.RateFcfa")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_zSlots" Label="@L.T("Delivery.TimeSlots")" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => _showZoneDialog = false)">Annuler</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveZoneAsync">Enregistrer</MudButton>
+        <MudButton OnClick="@(() => _showZoneDialog = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveZoneAsync">@L.T("Common.Save")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -177,6 +178,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (Session.IsAuthenticated) await LoadAsync();
     }
 
@@ -206,11 +208,11 @@ else
         var res = await Api.AssignDeliveryAsync(_assignDeliveryId, new AssignDeliveryRequest(_defaultDriverId, _driverName));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Livreur affecté.", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Livreur affecté." : "Driver assigned.", Severity.Success);
             _showAssignDialog = false;
             await LoadAsync();
         }
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task CreateDemoTourAsync()
@@ -218,16 +220,16 @@ else
         var pendingIds = _deliveries.Where(d => d.TourId is null && d.Status != DeliveryStatus.Delivered).Select(d => d.Id).ToList();
         if (pendingIds.Count == 0)
         {
-            Snackbar.Add("Aucune mission libre à regrouper.", Severity.Info);
+            Snackbar.Add(L.IsFrench ? "Aucune mission libre à regrouper." : "No unassigned missions to group.", Severity.Info);
             return;
         }
         var res = await Api.CreateTourAsync(new CreateTourRequest(_defaultDriverId, _driverName, DateOnly.FromDateTime(DateTime.Today), pendingIds));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Tournée créée !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Tournée créée !" : "Tour created!", Severity.Success);
             await LoadAsync();
         }
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task StartTourAsync(Guid id)
@@ -235,7 +237,7 @@ else
         var res = await Api.StartTourAsync(id);
         if (res.IsSuccess)
         {
-            Snackbar.Add("Tournée démarrée !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Tournée démarrée !" : "Tour started!", Severity.Success);
             await LoadAsync();
         }
     }
@@ -245,11 +247,11 @@ else
         var res = await Api.CreateDeliveryZoneAsync(new UpsertDeliveryZoneRequest(_zName, _zDistricts, _zFee, _zSlots, 4, true));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Zone créée.", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Zone créée." : "Zone created.", Severity.Success);
             _showZoneDialog = false;
             await LoadAsync();
         }
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task ReviewPickupAsync(Guid id, bool approve)
@@ -257,8 +259,12 @@ else
         var res = await Api.ReviewPickupRequestAsync(id, new ReviewPickupRequest(approve, approve ? "Collecte validée" : "Hors créneau"));
         if (res.IsSuccess)
         {
-            Snackbar.Add(approve ? "Demande approuvée." : "Demande refusée.", Severity.Info);
+            Snackbar.Add(approve ? (L.IsFrench ? "Demande approuvée." : "Request approved.") : (L.IsFrench ? "Demande refusée." : "Request rejected."), Severity.Info);
             await LoadAsync();
         }
     }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

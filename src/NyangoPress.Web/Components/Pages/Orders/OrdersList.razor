@@ -1,4 +1,5 @@
 @page "/orders"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -17,7 +18,7 @@
 @if (!Session.IsAuthenticated)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
-        Connectez-vous (<a href="/login" style="color:#fff;text-decoration:underline;">Connexion</a>) pour consulter les commandes.
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
     </MudAlert>
 }
 else
@@ -25,10 +26,10 @@ else
     <MudPaper Elevation="1" Class="pa-4 mb-4 rounded-xl" Style="border:1px solid var(--mud-palette-lines-default);">
         <div class="d-flex flex-wrap gap-3 align-center">
             <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" DebounceInterval="220" Immediate="true"
-                          Placeholder="Ticket, client, téléphone ou QR..." Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Placeholder="@L.T("Orders.SearchPlaceholder")" Variant="Variant.Outlined" Margin="Margin.Dense"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="flex:1;min-width:220px;" />
 
-            <MudSelect T="OrderStatus?" Value="_statusFilter" ValueChanged="OnStatusChanged" Label="Statut"
+            <MudSelect T="OrderStatus?" Value="_statusFilter" ValueChanged="OnStatusChanged" Label="@L.T("Common.Status")"
                        Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:170px;">
                 @foreach (var s in Enum.GetValues<OrderStatus>())
                 {
@@ -36,7 +37,7 @@ else
                 }
             </MudSelect>
 
-            <MudCheckBox T="bool" Value="_expressOnly" ValueChanged="OnExpressChanged" Label="Express uniquement" Color="Color.Warning" />
+            <MudCheckBox T="bool" Value="_expressOnly" ValueChanged="OnExpressChanged" Label="@L.T("Orders.ExpressOnly")" Color="Color.Warning" />
         </div>
     </MudPaper>
 
@@ -53,13 +54,13 @@ else
         <div class="np-desktop-only">
             <MudTable Items="_result.Items" Hover="true" Dense="true" Elevation="1" Class="rounded-xl">
                 <HeaderContent>
-                    <MudTh>Ticket</MudTh>
-                    <MudTh>Client</MudTh>
-                    <MudTh>Statut</MudTh>
-                    <MudTh>Articles</MudTh>
+                    <MudTh>@L.T("Orders.Ticket")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Client" : "Customer")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
+                    <MudTh>@L.T("Orders.Items")</MudTh>
                     <MudTh>Total</MudTh>
-                    <MudTh>Solde</MudTh>
-                    <MudTh>Retrait prévu</MudTh>
+                    <MudTh>@L.T("Customers.Balance")</MudTh>
+                    <MudTh>@L.T("Orders.PromisedAt")</MudTh>
                     <MudTh></MudTh>
                 </HeaderContent>
                 <RowTemplate>
@@ -71,23 +72,23 @@ else
                                 <MudChip T="string" Size="Size.Small" Color="Color.Warning">EXPRESS</MudChip>
                             }
                         </div>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">Code suivi : @context.TrackingCode</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@(L.IsFrench ? "Code suivi" : "Tracking code") : @context.TrackingCode</MudText>
                     </MudTd>
                     <MudTd>
                         <div>@context.CustomerName</div>
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@context.CustomerPhone</MudText>
                     </MudTd>
                     <MudTd><NpStatusBadge Status="context.Status" /></MudTd>
-                    <MudTd>@context.ReadyItemsCount / @context.ItemsCount prêts</MudTd>
-                    <MudTd>@context.TotalFcfa.ToString("N0") FCFA</MudTd>
+                    <MudTd>@context.ReadyItemsCount / @context.ItemsCount @(L.IsFrench ? "prêts" : "ready")</MudTd>
+                    <MudTd>@context.TotalFcfa.ToString("N0") @L.T("Common.Fcfa")</MudTd>
                     <MudTd>
                         <MudText Color="@(context.BalanceFcfa > 0 ? Color.Error : Color.Success)" Style="font-weight:600;">
-                            @context.BalanceFcfa.ToString("N0") FCFA
+                            @context.BalanceFcfa.ToString("N0") @L.T("Common.Fcfa")
                         </MudText>
                     </MudTd>
                     <MudTd>@context.PromisedAt.ToLocalTime().ToString("dd/MM HH:mm")</MudTd>
                     <MudTd>
-                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Href="@($"/orders/{context.Id}")">Ouvrir</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Href="@($"/orders/{context.Id}")">@L.T("Common.Open")</MudButton>
                     </MudTd>
                 </RowTemplate>
             </MudTable>
@@ -107,10 +108,10 @@ else
                         </div>
                         <div class="d-flex justify-space-between align-center mt-3">
                             <div>
-                                <MudText Typo="Typo.body2"><b>@o.TotalFcfa.ToString("N0") FCFA</b></MudText>
-                                <MudText Typo="Typo.caption" Color="@(o.BalanceFcfa > 0 ? Color.Error : Color.Success)">Solde : @o.BalanceFcfa.ToString("N0") FCFA</MudText>
+                                <MudText Typo="Typo.body2"><b>@o.TotalFcfa.ToString("N0") @L.T("Common.Fcfa")</b></MudText>
+                                <MudText Typo="Typo.caption" Color="@(o.BalanceFcfa > 0 ? Color.Error : Color.Success)">@L.T("Customers.Balance") : @o.BalanceFcfa.ToString("N0") @L.T("Common.Fcfa")</MudText>
                             </div>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Href="@($"/orders/{o.Id}")">Détails</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Href="@($"/orders/{o.Id}")">@L.T("Common.View")</MudButton>
                         </div>
                     </MudPaper>
                 }
@@ -133,6 +134,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (Session.IsAuthenticated) await LoadAsync();
     }
 
@@ -142,11 +144,15 @@ else
         var res = await Api.GetOrdersAsync(new OrderQueryParams(_search, _statusFilter, _expressOnly ? true : null, null, _page, 15));
         _loading = false;
         if (res.IsSuccess) _result = res.Data;
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task OnSearchChanged(string v) { _search = v; _page = 1; await LoadAsync(); }
     private async Task OnStatusChanged(OrderStatus? s) { _statusFilter = s; _page = 1; await LoadAsync(); }
     private async Task OnExpressChanged(bool v) { _expressOnly = v; _page = 1; await LoadAsync(); }
     private async Task OnPageChanged(int p) { _page = p; await LoadAsync(); }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

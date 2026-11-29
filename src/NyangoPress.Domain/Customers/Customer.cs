@@ -3,7 +3,7 @@ using NyangoPress.Domain.Orders;
 
 namespace NyangoPress.Domain.Customers;
 
-public class Customer : BaseEntity
+public class Customer : Dev2Entity
 {
     public string CustomerCode { get; set; } = string.Empty;
     public CustomerType CustomerType { get; set; } = CustomerType.Individual;

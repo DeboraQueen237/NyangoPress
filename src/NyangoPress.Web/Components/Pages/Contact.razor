@@ -1,0 +1,33 @@
+@page "/contact"
+@layout PublicLayout
+@implements IDisposable
+@inject LanguageService L
+
+<PageTitle>@L.T("Public.Contact")</PageTitle>
+
+<section class="np-section">
+    <MudText Typo="Typo.h3" GutterBottom="true">@L.T("Public.ContactUs")</MudText>
+    <div class="np-grid mt-4">
+        <MudPaper Elevation="0" Class="np-stitch pa-5">
+            <MudIcon Icon="@Icons.Material.Filled.Place" />
+            <MudText Typo="Typo.h6" Class="mt-2">@L.T("Public.Address")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Public.ToConfigure")</MudText>
+        </MudPaper>
+        <MudPaper Elevation="0" Class="np-stitch pa-5">
+            <MudIcon Icon="@Icons.Material.Filled.Phone" />
+            <MudText Typo="Typo.h6" Class="mt-2">@L.T("Public.PhoneWhatsApp")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Public.ToConfigure")</MudText>
+        </MudPaper>
+        <MudPaper Elevation="0" Class="np-stitch pa-5">
+            <MudIcon Icon="@Icons.Material.Filled.Schedule" />
+            <MudText Typo="Typo.h6" Class="mt-2">@L.T("Public.Hours")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Public.ToConfigure")</MudText>
+        </MudPaper>
+    </div>
+</section>
+
+@code {
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
+}

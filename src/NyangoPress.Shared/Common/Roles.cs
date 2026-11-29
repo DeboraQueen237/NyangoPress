@@ -1,31 +1,27 @@
 namespace NyangoPress.Shared.Common;
 
 /// <summary>
-/// Role codes and authorization policy constants for NyangoPress.
+/// Role codes aligned with Domain.Identity.Roles and JWT role claims.
 /// </summary>
 public static class Roles
 {
-    public const string Admin = "ADM";
-    public const string Manager = "MGR";
-    public const string Cashier = "CAI";
-    public const string Operator = "OPE";
-    public const string Driver = "LIV";
-    public const string Customer = "CLI";
+    public const string Admin = "Admin";
+    public const string Manager = "Manager";
+    public const string Cashier = "Cashier";
+    public const string Operator = "Operator";
+    public const string Driver = "Driver";
+    public const string Customer = "Customer";
 
     public static readonly string[] AllStaff = [Admin, Manager, Cashier, Operator, Driver];
-}
 
-public static class Policies
-{
-    public const string StaffOnly = "StaffOnly";
-    public const string CustomersManage = "CustomersManage";
-    public const string CustomersAdmin = "CustomersAdmin";
-    public const string OrdersCreate = "OrdersCreate";
-    public const string OrdersCancel = "OrdersCancel";
-    public const string OrdersOverrideBalance = "OrdersOverrideBalance";
-    public const string ProductionAdvance = "ProductionAdvance";
-    public const string DeliveryManage = "DeliveryManage";
-    public const string DeliveryZones = "DeliveryZones";
-    public const string DeliveryDriver = "DeliveryDriver";
-    public const string AuctionsManage = "AuctionsManage";
+    public static string FromAlias(string roleOrCode) => roleOrCode.Trim().ToUpperInvariant() switch
+    {
+        "ADM" or "ADMIN" => Admin,
+        "MGR" or "MANAGER" => Manager,
+        "CAI" or "CASHIER" or "CAISSIER" => Cashier,
+        "OPE" or "OPERATOR" => Operator,
+        "LIV" or "DRIVER" or "LIVREUR" => Driver,
+        "CLI" or "CUSTOMER" or "CLIENT" => Customer,
+        _ => roleOrCode.Trim(),
+    };
 }

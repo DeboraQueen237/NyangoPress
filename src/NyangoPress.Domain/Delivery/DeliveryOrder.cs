@@ -3,7 +3,7 @@ using NyangoPress.Domain.Orders;
 
 namespace NyangoPress.Domain.Delivery;
 
-public class DeliveryOrder : BaseEntity
+public class DeliveryOrder : Dev2Entity
 {
     public Guid OrderId { get; set; }
     public Order? Order { get; set; }

@@ -1,17 +1,85 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NyangoPress.Domain.Auctions;
+using NyangoPress.Domain.Common;
 using NyangoPress.Domain.Customers;
 using NyangoPress.Domain.Delivery;
+using NyangoPress.Domain.Identity;
 using NyangoPress.Domain.Orders;
 using NyangoPress.Infrastructure.Persistence;
 
 namespace NyangoPress.Infrastructure.Seed;
 
+public sealed class Dev2StaffSeeder(
+    UserManager<AppUser> userManager,
+    AppDbContext db,
+    ILogger<Dev2StaffSeeder> logger) : ISeeder
+{
+    public int Order => 20;
+
+    public async Task SeedAsync(CancellationToken ct)
+    {
+        var accounts = new[]
+        {
+            (Guid.CreateVersion7(), "debora", "debora.caisse@nyangopress.cm", "Debora (Caisse)", Roles.Cashier),
+            (Guid.CreateVersion7(), "atelier", "atelier@nyangopress.cm", "Samuel (Atelier)", Roles.Operator),
+            (Guid.Parse("55555555-5555-5555-5555-555555555555"), "livreur", "moussa.livreur@nyangopress.cm", "Junior Tchinda (Livreur)", Roles.Driver),
+            (Guid.CreateVersion7(), "manager", "claire.manager@nyangopress.cm", "Claire Manager", Roles.Manager),
+            (Guid.CreateVersion7(), "admin.dev2", "admin.pressing@nyangopress.cm", "Admin Pressing", Roles.Admin),
+        };
+
+        foreach (var (accountId, userName, email, fullName, role) in accounts)
+        {
+            if (await userManager.FindByNameAsync(userName) is not null)
+            {
+                continue;
+            }
+
+            if ((await userManager.GetUsersInRoleAsync(role)).Any())
+            {
+                continue;
+            }
+
+            var user = new AppUser
+            {
+                Id = accountId,
+                UserName = userName,
+                Email = email,
+                EmailConfirmed = true,
+                FullName = fullName,
+                IsActive = true,
+                MustChangePassword = false,
+                BranchId = DefaultBranch.Id,
+            };
+
+            var res = await userManager.CreateAsync(user, "NyangoPress@2026");
+            if (!res.Succeeded)
+            {
+                logger.LogWarning("Seed compte démo {UserName} ignoré : {Errors}",
+                    userName, string.Join(" | ", res.Errors.Select(e => e.Description)));
+                continue;
+            }
+
+            await userManager.AddToRoleAsync(user, role);
+            db.Set<EmployeeProfile>().Add(new EmployeeProfile { UserId = user.Id, BranchId = DefaultBranch.Id });
+            await db.SaveChangesAsync(ct);
+        }
+    }
+}
+
+public sealed class Dev2Seeder(AppDbContext db) : ISeeder
+{
+    public int Order => 100;
+
+    public Task SeedAsync(CancellationToken ct) => Dev2SeedData.SeedAsync(db, ct);
+}
+
 public static class Dev2SeedData
 {
     public static async Task SeedAsync(AppDbContext db, CancellationToken ct = default)
     {
-        if (await db.Customers.AnyAsync(ct))
+        if (await db.Set<Customer>().AnyAsync(ct))
             return;
 
         var now = DateTimeOffset.UtcNow;
@@ -36,7 +104,7 @@ public static class Dev2SeedData
                 }
             }
         }
-        db.StorageLocations.AddRange(storageLocations);
+        db.Set<StorageLocation>().AddRange(storageLocations);
 
         // 2. Delivery Zones (Douala)
         var zoneAkwa = new DeliveryZone
@@ -83,7 +151,7 @@ public static class Dev2SeedData
             CenterLatitude = 4.0846,
             CenterLongitude = 9.7441
         };
-        db.DeliveryZones.AddRange(zoneAkwa, zoneBonapriso, zoneBonanjo, zoneMakepe);
+        db.Set<DeliveryZone>().AddRange(zoneAkwa, zoneBonapriso, zoneBonanjo, zoneMakepe);
 
         // 3. Realistic Customers (Particulars & Corporate B2B)
         var c1 = new Customer
@@ -216,7 +284,7 @@ public static class Dev2SeedData
             }
         };
 
-        db.Customers.AddRange(c1, c2, c3, c4, c5);
+        db.Set<Customer>().AddRange(c1, c2, c3, c4, c5);
 
         // 4. Orders across full lifecycle
         var o1 = new Order
@@ -350,7 +418,7 @@ public static class Dev2SeedData
         };
         d2.TourId = tour.Id;
 
-        db.DriverLocations.Add(new DriverLocation
+        db.Set<DriverLocation>().Add(new DriverLocation
         {
             DriverId = driverId,
             DriverName = "Junior Tchinda",
@@ -519,7 +587,7 @@ public static class Dev2SeedData
         unclaimedItem.AuctionLotId = auctionLot.Id;
 
         // 7. Public Pickup Request sample (DEL-07)
-        db.PickupRequests.Add(new PickupRequest
+        db.Set<PickupRequest>().Add(new PickupRequest
         {
             ReferenceCode = "COL-2026-0001",
             CustomerName = "Clarisse Fotso",
@@ -535,17 +603,23 @@ public static class Dev2SeedData
 
         // 8. Initialize Sequence Counters above seeded records
         var year = now.Year;
-        db.SequenceCounters.AddRange(
+        db.Set<SequenceCounter>().AddRange(
             new SequenceCounter { Key = "CUSTOMER_CODE", LastValue = 5 },
             new SequenceCounter { Key = $"ORDER_TICKET_{year}", LastValue = 4 },
             new SequenceCounter { Key = $"DELIVERY_TOUR_{year}", LastValue = 1 },
             new SequenceCounter { Key = $"PICKUP_REQ_{year}", LastValue = 1 },
             new SequenceCounter { Key = $"AUCTION_LOT_{year}", LastValue = 1 });
 
-        db.Orders.AddRange(o1, o2, o3, o4);
-        db.DeliveryTours.Add(tour);
-        db.DeliveryOrders.Add(d2);
-        db.AuctionLots.Add(auctionLot);
+        db.Set<Order>().AddRange(o1, o2, o3, o4);
+        db.Set<DeliveryTour>().Add(tour);
+        db.Set<DeliveryOrder>().Add(d2);
+        db.Set<AuctionLot>().Add(auctionLot);
+
+        foreach (var entry in db.ChangeTracker.Entries<BaseEntity>()
+                     .Where(e => e.State == EntityState.Added && e.Entity.BranchId == Guid.Empty))
+        {
+            entry.Entity.BranchId = DefaultBranch.Id;
+        }
 
         await db.SaveChangesAsync(ct);
     }

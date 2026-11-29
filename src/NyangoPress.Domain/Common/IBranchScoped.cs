@@ -1,8 +1,6 @@
 namespace NyangoPress.Domain.Common;
 
-/// <summary>
-/// Marks entities partitioned by pressing branch (succursale).
-/// </summary>
+/// <summary>Entité rattachée à une succursale (multi-succursales, SET-03).</summary>
 public interface IBranchScoped
 {
     Guid BranchId { get; set; }

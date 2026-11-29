@@ -1,12 +1,12 @@
 using NyangoPress.Application.Common;
-using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Orders;
+using SharedPagedOrderSummary = NyangoPress.Shared.Common.PagedResult<NyangoPress.Shared.Orders.OrderSummaryDto>;
 
 namespace NyangoPress.Application.Orders;
 
 public interface IOrderService
 {
-    Task<PagedResult<OrderSummaryDto>> SearchAsync(OrderQueryParams query, CancellationToken ct = default);
+    Task<SharedPagedOrderSummary> SearchAsync(OrderQueryParams query, CancellationToken ct = default);
     Task<Result<OrderDto>> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<Result<OrderDto>> GetByTicketAsync(string ticketNumber, CancellationToken ct = default);
     Task<Result<OrderPricePreviewDto>> PreviewPriceAsync(OrderPricePreviewRequest request, CancellationToken ct = default);

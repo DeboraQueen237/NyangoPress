@@ -1,4 +1,5 @@
 @using MudBlazor
+@implements IDisposable
 @inject LanguageService L
 
 <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small" Color="Color.Inherit">
@@ -9,3 +10,9 @@
                Variant="@(L.IsEnglish ? Variant.Filled : Variant.Outlined)"
                Color="Color.Tertiary">EN</MudButton>
 </MudButtonGroup>
+
+@code {
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
+}

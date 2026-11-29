@@ -1,4 +1,5 @@
-@page "/"
+@page "/dashboard"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -11,7 +12,7 @@
     <div class="d-flex flex-wrap justify-space-between align-center gap-4">
         <div style="max-width:680px;">
             <MudChip T="string" Size="Size.Small" Style="background:rgba(244,185,66,0.22);color:#F4B942;font-weight:700;" Class="mb-2">
-                DEV 2 · CŒUR MÉTIER PRESSING
+                @L.T("Home.Badge")
             </MudChip>
             <MudText Typo="Typo.h4" Style="color:#FFFFFF;font-weight:700;">@L.T("Home.WelcomeTitle")</MudText>
             <MudText Typo="Typo.body1" Class="mt-2" Style="color:rgba(255,255,255,0.88);">
@@ -36,30 +37,28 @@
 {
     <NpCard Title="@L.T("Home.QuickRoles")" Icon="@Icons.Material.Filled.AdminPanelSettings" Class="mb-5">
         <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-            @(L.IsFrench
-                ? "Sélectionnez un rôle pour tester immédiatement toutes les interfaces et autorisations Dev 2 :"
-                : "Select a role to immediately test all Dev 2 interfaces and permissions:")
+            @L.T("Home.SelectRoleHint")
         </MudText>
         <div class="d-flex flex-wrap gap-2">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PointOfSale"
                        OnClick="@(() => QuickLoginAsync(Roles.Cashier))">
-                Caissier (Debora · CAI)
+                @L.T("Role.CashierDemo")
             </MudButton>
             <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PrecisionManufacturing"
                        OnClick="@(() => QuickLoginAsync(Roles.Operator))">
-                Opérateur Atelier (OPE)
+                @L.T("Role.OperatorDemo")
             </MudButton>
             <MudButton Variant="Variant.Filled" Color="Color.Info" StartIcon="@Icons.Material.Filled.TwoWheeler"
                        OnClick="@(() => QuickLoginAsync(Roles.Driver))">
-                Livreur (LIV)
+                @L.T("Role.DriverDemo")
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ManageAccounts"
                        OnClick="@(() => QuickLoginAsync(Roles.Manager))">
-                Manager (MGR)
+                @L.T("Role.ManagerDemo")
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Security"
                        OnClick="@(() => QuickLoginAsync(Roles.Admin))">
-                Admin (ADM)
+                @L.T("Role.AdminDemo")
             </MudButton>
         </div>
     </NpCard>
@@ -68,25 +67,25 @@ else
 {
     <MudGrid Spacing="3" Class="mb-5">
         <MudItem xs="12" sm="6" md="3">
-            <NpKpiCard Label="@L.T("Home.ActiveOrders")" Value="@_ordersCount.ToString()" Icon="@Icons.Material.Filled.ReceiptLong" Color="Color.Primary" Subtext="M05 Commandes" />
+            <NpKpiCard Label="@L.T("Home.ActiveOrders")" Value="@_ordersCount.ToString()" Icon="@Icons.Material.Filled.ReceiptLong" Color="Color.Primary" Subtext="@L.T("Home.KpiOrdersSub")" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
-            <NpKpiCard Label="@L.T("Home.ProductionQueue")" Value="@_productionCount.ToString()" Icon="@Icons.Material.Filled.ViewKanban" Color="Color.Secondary" Subtext="QR Kanban temps réel" />
+            <NpKpiCard Label="@L.T("Home.ProductionQueue")" Value="@_productionCount.ToString()" Icon="@Icons.Material.Filled.ViewKanban" Color="Color.Secondary" Subtext="@L.T("Home.KpiProdSub")" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
-            <NpKpiCard Label="@L.T("Home.PendingDeliveries")" Value="@_deliveriesCount.ToString()" Icon="@Icons.Material.Filled.LocalShipping" Color="Color.Info" Subtext="M09 Tournées & GPS" />
+            <NpKpiCard Label="@L.T("Home.PendingDeliveries")" Value="@_deliveriesCount.ToString()" Icon="@Icons.Material.Filled.LocalShipping" Color="Color.Info" Subtext="@L.T("Home.KpiDelivSub")" />
         </MudItem>
         <MudItem xs="12" sm="6" md="3">
-            <NpKpiCard Label="@L.T("Home.AuctionLots")" Value="@_auctionLotsCount.ToString()" Icon="@Icons.Material.Filled.Gavel" Color="Color.Warning" Subtext="INN-01 Enchères" />
+            <NpKpiCard Label="@L.T("Home.AuctionLots")" Value="@_auctionLotsCount.ToString()" Icon="@Icons.Material.Filled.Gavel" Color="Color.Warning" Subtext="@L.T("Home.KpiAuctionSub")" />
         </MudItem>
     </MudGrid>
 }
 
 <MudGrid Spacing="3">
     <MudItem xs="12" sm="6" md="4">
-        <NpCard Title="M03 · Clients & B2B" Icon="@Icons.Material.Filled.People" Class="np-card-hover">
+        <NpCard Title="@L.T("Home.ModCustomersTitle")" Icon="@Icons.Material.Filled.People" Class="np-card-hover">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench ? "Recherche instantanée, préférences de canal, contrats pros, doublons et import/export CSV & Excel." : "Instant search, channel preferences, B2B contracts, duplicates and CSV/Excel import/export.")
+                @L.T("Home.ModCustomersDesc")
             </MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/customers" EndIcon="@Icons.Material.Filled.ArrowForward">
                 @L.T("Nav.Customers")
@@ -95,9 +94,9 @@ else
     </MudItem>
 
     <MudItem xs="12" sm="6" md="4">
-        <NpCard Title="M05 · Caisse & Commandes" Icon="@Icons.Material.Filled.PointOfSale" Class="np-card-hover">
+        <NpCard Title="@L.T("Home.ModOrdersTitle")" Icon="@Icons.Material.Filled.PointOfSale" Class="np-card-hover">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench ? "Assistant de dépôt 4 étapes, inspection photo, étiquettes QR, retrait signé et réclamations." : "4-step POS wizard, photo inspection, QR labels, signed pickup and claims.")
+                @L.T("Home.ModOrdersDesc")
             </MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/orders/new" EndIcon="@Icons.Material.Filled.ArrowForward">
                 @L.T("Nav.NewOrder")
@@ -106,9 +105,9 @@ else
     </MudItem>
 
     <MudItem xs="12" sm="6" md="4">
-        <NpCard Title="M05 · Production & Stockage" Icon="@Icons.Material.Filled.QrCodeScanner" Class="np-card-hover">
+        <NpCard Title="@L.T("Home.ModProdTitle")" Icon="@Icons.Material.Filled.QrCodeScanner" Class="np-card-hover">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench ? "Kanban SignalR temps réel, priorité Express, scan QR caméra/USB et racks allée-cintre." : "Real-time SignalR Kanban, Express priority, camera/USB QR scan and rack storage.")
+                @L.T("Home.ModProdDesc")
             </MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/production" EndIcon="@Icons.Material.Filled.ArrowForward">
                 @L.T("Nav.Production")
@@ -117,9 +116,9 @@ else
     </MudItem>
 
     <MudItem xs="12" sm="6" md="4">
-        <NpCard Title="M09 · Livraison & App Livreur" Icon="@Icons.Material.Filled.TwoWheeler" Class="np-card-hover">
+        <NpCard Title="@L.T("Home.ModDelivTitle")" Icon="@Icons.Material.Filled.TwoWheeler" Class="np-card-hover">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench ? "Zones tarifaires, tournées ordonnées, diffusion GPS SignalR et remise par code OTP 4 chiffres." : "Tariff zones, ordered tours, live GPS broadcast and 4-digit OTP handover.")
+                @L.T("Home.ModDelivDesc")
             </MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/delivery" EndIcon="@Icons.Material.Filled.ArrowForward">
                 @L.T("Nav.Delivery")
@@ -128,9 +127,9 @@ else
     </MudItem>
 
     <MudItem xs="12" sm="6" md="4">
-        <NpCard Title="M14 · Portail Suivi Public" Icon="@Icons.Material.Filled.TrackChanges" Class="np-card-hover">
+        <NpCard Title="@L.T("Home.ModPortalTitle")" Icon="@Icons.Material.Filled.TrackChanges" Class="np-card-hover">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench ? "Suivi client par N° ticket + code (sans fuite PII), carte Leaflet GPS et demande de collecte." : "Client tracking by ticket + secret code, live Leaflet GPS map and online pickup request.")
+                @L.T("Home.ModPortalDesc")
             </MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/suivi" EndIcon="@Icons.Material.Filled.ArrowForward">
                 @L.T("Nav.PublicPortal")
@@ -139,9 +138,9 @@ else
     </MudItem>
 
     <MudItem xs="12" sm="6" md="4">
-        <NpCard Title="INN-01 · Enchères" Icon="@Icons.Material.Filled.Gavel" Class="np-card-hover">
+        <NpCard Title="@L.T("Home.ModAuctionTitle")" Icon="@Icons.Material.Filled.Gavel" Class="np-card-hover">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench ? "Détection automatique >60j, frais de garde, création de lots, offres et adjudication." : "Automatic >60d detection, storage fees, lot creation, bidding and award.")
+                @L.T("Home.ModAuctionDesc")
             </MudText>
             <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/auctions" EndIcon="@Icons.Material.Filled.ArrowForward">
                 @L.T("Nav.Auctions")
@@ -158,6 +157,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleStateChanged;
         if (Session.IsAuthenticated)
         {
             await LoadKpisAsync();
@@ -169,12 +169,12 @@ else
         var res = await Api.DemoLoginAsync(role);
         if (res.IsSuccess && res.Data is not null)
         {
-            Snackbar.Add($"Connecté en tant que {res.Data.User.DisplayName} ({res.Data.User.Role})", Severity.Success);
+            Snackbar.Add(L.T("Auth.SignedInAs", res.Data.User.DisplayName, res.Data.User.Role), Severity.Success);
             await LoadKpisAsync();
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur de connexion", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Auth.SignInError"), Severity.Error);
         }
     }
 
@@ -198,4 +198,8 @@ else
             if (lots.IsSuccess && lots.Data is not null) _auctionLotsCount = lots.Data.Count;
         }
     }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleStateChanged;
 }

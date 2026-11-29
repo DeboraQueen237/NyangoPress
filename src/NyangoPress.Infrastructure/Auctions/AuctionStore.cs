@@ -13,19 +13,22 @@ public sealed class AuctionStore(AppDbContext db) : IAuctionStore
     public async Task<IReadOnlyList<OrderItem>> GetUnclaimedEligibleItemsAsync(int thresholdDays, CancellationToken ct = default)
     {
         var cutoff = DateTimeOffset.UtcNow.AddDays(-thresholdDays);
-        return await db.OrderItems
+        var candidates = await db.Set<OrderItem>()
             .Include(i => i.Order).ThenInclude(o => o!.Customer)
             .Include(i => i.StatusHistory)
             .Where(i =>
                 i.AuctionLotId == null &&
-                (i.Status == ItemStatus.Unclaimed ||
-                 (i.Status == ItemStatus.Ready && (i.ReadySince ?? i.CreatedAt) <= cutoff)))
-            .OrderBy(i => i.ReadySince ?? i.CreatedAt)
+                (i.Status == ItemStatus.Unclaimed || i.Status == ItemStatus.Ready))
             .ToListAsync(ct);
+
+        return candidates
+            .Where(i => i.Status == ItemStatus.Unclaimed || (i.ReadySince ?? i.CreatedAt) <= cutoff)
+            .OrderBy(i => i.ReadySince ?? i.CreatedAt)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<OrderItem>> GetItemsByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default)
-        => await db.OrderItems
+        => await db.Set<OrderItem>()
             .Include(i => i.Order)
             .Include(i => i.StatusHistory)
             .Where(i => ids.Contains(i.Id))
@@ -33,7 +36,7 @@ public sealed class AuctionStore(AppDbContext db) : IAuctionStore
 
     public async Task<IReadOnlyList<AuctionLot>> GetLotsAsync(SharedAuctionLotStatus? status = null, CancellationToken ct = default)
     {
-        var q = db.AuctionLots
+        var q = db.Set<AuctionLot>()
             .AsNoTracking()
             .Include(l => l.Items).ThenInclude(i => i.Order)
             .Include(l => l.Bids)
@@ -44,19 +47,20 @@ public sealed class AuctionStore(AppDbContext db) : IAuctionStore
             var ds = status.Value.ToDomain();
             q = q.Where(l => l.Status == ds);
         }
-        return await q.OrderByDescending(l => l.CreatedAt).ToListAsync(ct);
+        var list = await q.ToListAsync(ct);
+        return list.OrderByDescending(l => l.CreatedAt).ToList();
     }
 
     public Task<AuctionLot?> GetLotByIdAsync(Guid id, CancellationToken ct = default)
-        => db.AuctionLots
+        => db.Set<AuctionLot>()
             .Include(l => l.Items).ThenInclude(i => i.Order)
             .Include(l => l.Items).ThenInclude(i => i.StatusHistory)
             .Include(l => l.Bids)
             .FirstOrDefaultAsync(l => l.Id == id, ct);
 
     public Task AddLotAsync(AuctionLot lot, CancellationToken ct = default)
-        => db.AuctionLots.AddAsync(lot, ct).AsTask();
+        => db.Set<AuctionLot>().AddAsync(lot, ct).AsTask();
 
     public Task AddBidAsync(AuctionBid bid, CancellationToken ct = default)
-        => db.AuctionBids.AddAsync(bid, ct).AsTask();
+        => db.Set<AuctionBid>().AddAsync(bid, ct).AsTask();
 }

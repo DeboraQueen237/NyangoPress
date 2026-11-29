@@ -2,6 +2,7 @@
 @using NyangoPress.Shared.Orders
 @using NyangoPress.Shared.Delivery
 @using NyangoPress.Shared.Auctions
+@implements IDisposable
 @inject LanguageService L
 
 <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@GetColor()" Class="font-weight-bold">
@@ -67,4 +68,8 @@
 
         _ => Status?.ToString() ?? "-"
     };
+
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
 }

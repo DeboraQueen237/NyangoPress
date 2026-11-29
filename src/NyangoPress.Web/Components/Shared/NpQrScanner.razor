@@ -41,6 +41,9 @@
     private readonly string _videoId = $"qr-{Guid.NewGuid():N}";
     private DotNetObjectReference<NpQrScanner>? _dotNetRef;
 
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
     private async Task HandleKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
@@ -85,6 +88,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        L.OnChange -= HandleLang;
         if (_cameraActive)
         {
             try { await JS.InvokeVoidAsync("nyangoPress.qrScanner.stop"); } catch { }

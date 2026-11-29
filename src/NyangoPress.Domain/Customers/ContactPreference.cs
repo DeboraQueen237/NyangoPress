@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Customers;
 
-public class ContactPreference : BaseEntity
+public class ContactPreference : Dev2Entity
 {
     public Guid CustomerId { get; set; }
     public Customer? Customer { get; set; }

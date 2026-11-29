@@ -13,12 +13,13 @@
 </div>
 
 <MudNavMenu Class="py-2">
-    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@L.T("Nav.Home")</MudNavLink>
+    <MudNavLink Href="/dashboard" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@L.T("Nav.Dashboard")</MudNavLink>
 
     @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager, Roles.Cashier))
     {
-        <MudNavGroup Title="@(L.IsFrench ? "Caisse & Commandes" : "POS & Orders")" Icon="@Icons.Material.Filled.PointOfSale" Expanded="true">
+        <MudNavGroup Title="@L.T("Nav.GroupPos")" Icon="@Icons.Material.Filled.PointOfSale" Expanded="true">
             <MudNavLink Href="/orders/new" Icon="@Icons.Material.Filled.AddCircleOutline">@L.T("Nav.NewOrder")</MudNavLink>
+            <MudNavLink Href="/caisse" Icon="@Icons.Material.Filled.Checkroom">@L.T("Nav.PosCatalog")</MudNavLink>
             <MudNavLink Href="/orders" Icon="@Icons.Material.Filled.ReceiptLong">@L.T("Nav.Orders")</MudNavLink>
             <MudNavLink Href="/customers" Icon="@Icons.Material.Filled.People">@L.T("Nav.Customers")</MudNavLink>
         </MudNavGroup>
@@ -26,7 +27,7 @@
 
     @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager, Roles.Cashier, Roles.Operator))
     {
-        <MudNavGroup Title="@(L.IsFrench ? "Atelier & Stockage" : "Production & Storage")" Icon="@Icons.Material.Filled.PrecisionManufacturing" Expanded="true">
+        <MudNavGroup Title="@L.T("Nav.GroupWorkshop")" Icon="@Icons.Material.Filled.PrecisionManufacturing" Expanded="true">
             <MudNavLink Href="/production" Icon="@Icons.Material.Filled.ViewKanban">@L.T("Nav.Production")</MudNavLink>
             <MudNavLink Href="/storage" Icon="@Icons.Material.Filled.Inventory2">@L.T("Nav.Storage")</MudNavLink>
         </MudNavGroup>
@@ -34,7 +35,7 @@
 
     @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager, Roles.Cashier, Roles.Driver))
     {
-        <MudNavGroup Title="@(L.IsFrench ? "Livraison & Collecte" : "Delivery & Pickup")" Icon="@Icons.Material.Filled.LocalShipping" Expanded="true">
+        <MudNavGroup Title="@L.T("Nav.GroupDelivery")" Icon="@Icons.Material.Filled.LocalShipping" Expanded="true">
             @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager, Roles.Cashier))
             {
                 <MudNavLink Href="/delivery" Icon="@Icons.Material.Filled.Route">@L.T("Nav.Delivery")</MudNavLink>
@@ -50,6 +51,7 @@
 
     <MudDivider Class="my-2" Style="border-color:rgba(255,255,255,0.12);" />
     <MudNavLink Href="/suivi" Icon="@Icons.Material.Filled.TrackChanges">@L.T("Nav.PublicPortal")</MudNavLink>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Public">@L.T("Nav.PublicSite")</MudNavLink>
     <MudNavLink Href="/login" Icon="@Icons.Material.Filled.SwitchAccount">@L.T("Nav.Login")</MudNavLink>
 </MudNavMenu>
 

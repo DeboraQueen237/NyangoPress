@@ -20,10 +20,10 @@
         <MudPaper Elevation="0" Class="pa-4 mb-4 rounded-xl" Style="border:1px solid var(--mud-palette-lines-default);">
             <MudGrid Spacing="2" Class="align-center">
                 <MudItem xs="12" sm="5">
-                    <MudTextField @bind-Value="_ticketNumber" Label="N° de ticket (ex: NP-2026-0002)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField @bind-Value="_ticketNumber" Label="@L.T("Portal.TicketLabel")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudItem>
                 <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_trackingCode" Label="Code de suivi (ex: NYG202)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField @bind-Value="_trackingCode" Label="@L.T("Portal.CodeLabel")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudItem>
                 <MudItem xs="12" sm="3">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="TrackAsync" StartIcon="@Icons.Material.Filled.Search">
@@ -32,39 +32,39 @@
                 </MudItem>
             </MudGrid>
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
-                Démo rapide : Ticket <b>NP-2026-0002</b> · Code <b>NYG202</b> (livraison GPS en direct) ou <b>NP-2026-0001</b> · Code <b>NYG101</b>.
+                @(L.IsFrench ? "Démo rapide" : "Quick demo") : @L.T("Orders.Ticket") <b>NP-2026-0002</b> · Code <b>NYG202</b> (@(L.IsFrench ? "livraison GPS en direct" : "live GPS delivery")) @(L.IsFrench ? "ou" : "or") <b>NP-2026-0001</b> · Code <b>NYG101</b>.
             </MudText>
         </MudPaper>
 
         @if (_tracking is not null)
         {
-            <NpCard Title="@($"Ticket {_tracking.TicketNumber} — {_tracking.CustomerMaskedName}")" Icon="@Icons.Material.Filled.LocalLaundryService">
+            <NpCard Title="@($"{L.T("Orders.Ticket")} {_tracking.TicketNumber} — {_tracking.CustomerMaskedName}")" Icon="@Icons.Material.Filled.LocalLaundryService">
                 <HeaderActions>
                     <NpStatusBadge Status="_tracking.Status" />
                 </HeaderActions>
                 <ChildContent>
                     <MudGrid Spacing="3" Class="mb-4">
                         <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Articles prêts</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L.T("Portal.ReadyItems")</MudText>
                             <MudText Typo="Typo.h6">@_tracking.ReadyItemsCount / @_tracking.ItemsCount</MudText>
                         </MudItem>
                         <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Retrait estimé</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L.T("Portal.EstReady")</MudText>
                             <MudText Typo="Typo.h6">@_tracking.EstimatedReadyAt.ToLocalTime().ToString("dd/MM HH:mm")</MudText>
                         </MudItem>
                         <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Montant total</MudText>
-                            <MudText Typo="Typo.h6">@_tracking.TotalFcfa.ToString("N0") FCFA</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L.T("Portal.TotalAmount")</MudText>
+                            <MudText Typo="Typo.h6">@_tracking.TotalFcfa.ToString("N0") @L.T("Common.Fcfa")</MudText>
                         </MudItem>
                         <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Solde restant</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L.T("Orders.Remaining")</MudText>
                             <MudText Typo="Typo.h6" Color="@(_tracking.RemainingBalanceFcfa > 0 ? Color.Warning : Color.Success)">
-                                @_tracking.RemainingBalanceFcfa.ToString("N0") FCFA
+                                @_tracking.RemainingBalanceFcfa.ToString("N0") @L.T("Common.Fcfa")
                             </MudText>
                         </MudItem>
                     </MudGrid>
 
-                    <MudText Typo="Typo.subtitle1" Style="font-weight:700;" Class="mb-2">Suivi par article</MudText>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight:700;" Class="mb-2">@L.T("Portal.ItemTracking")</MudText>
                     <MudStack Spacing="2" Class="mb-4">
                         @foreach (var item in _tracking.Items)
                         {
@@ -89,7 +89,7 @@
                     {
                         <MudDivider Class="my-3" />
                         <div class="d-flex justify-space-between align-center mb-2">
-                            <MudText Typo="Typo.subtitle1" Style="font-weight:700;">Suivi Livraison (@_tracking.Delivery.ZoneName)</MudText>
+                            <MudText Typo="Typo.subtitle1" Style="font-weight:700;">@L.T("Portal.LiveDelivery") (@_tracking.Delivery.ZoneName)</MudText>
                             <NpStatusBadge Status="_tracking.Delivery.Status" />
                         </div>
                         <div id="public-delivery-map" class="np-leaflet-map"></div>
@@ -102,25 +102,25 @@
     <MudTabPanel Text="@L.T("Portal.RequestPickup")" Icon="@Icons.Material.Filled.AddHomeWork">
         <MudPaper Elevation="0" Class="pa-4 rounded-xl" Style="max-width:620px;border:1px solid var(--mud-palette-lines-default);">
             <MudStack Spacing="2">
-                <MudTextField @bind-Value="_puName" Label="Votre nom complet" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudTextField @bind-Value="_puPhone" Label="Téléphone / WhatsApp" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudTextField @bind-Value="_puEmail" Label="E-mail (optionnel)" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudSelect T="Guid" @bind-Value="_puZoneId" Label="Zone de collecte" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudTextField @bind-Value="_puName" Label="@L.T("Customers.FullName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudTextField @bind-Value="_puPhone" Label="@($"{L.T("Customers.Phone")} / WhatsApp")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudTextField @bind-Value="_puEmail" Label="@($"{L.T("Customers.Email")} ({(L.IsFrench ? "optionnel" : "optional")})")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudSelect T="Guid" @bind-Value="_puZoneId" Label="@(L.IsFrench ? "Zone de collecte" : "Pickup zone")" Variant="Variant.Outlined" Margin="Margin.Dense">
                     @foreach (var z in _zones)
                     {
-                        <MudSelectItem Value="z.Id">@z.Name (@z.FeeFcfa.ToString("N0") FCFA)</MudSelectItem>
+                        <MudSelectItem Value="z.Id">@z.Name (@z.FeeFcfa.ToString("N0") @L.T("Common.Fcfa"))</MudSelectItem>
                     }
                 </MudSelect>
-                <MudTextField @bind-Value="_puAddress" Label="Adresse précise / Repère" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudTextField @bind-Value="_puSlot" Label="Créneau souhaité" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudNumericField T="int" @bind-Value="_puCount" Label="Nombre estimé d'articles" Min="1" Max="200" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudTextField @bind-Value="_puNotes" Label="Notes" Lines="2" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitPickupAsync">Envoyer ma demande de collecte</MudButton>
+                <MudTextField @bind-Value="_puAddress" Label="@(L.IsFrench ? "Adresse précise / Repère" : "Exact address / Landmark")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudTextField @bind-Value="_puSlot" Label="@(L.IsFrench ? "Créneau souhaité" : "Preferred time slot")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudNumericField T="int" @bind-Value="_puCount" Label="@(L.IsFrench ? "Nombre estimé d'articles" : "Estimated item count")" Min="1" Max="200" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudTextField @bind-Value="_puNotes" Label="@L.T("Customers.Notes")" Lines="2" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitPickupAsync">@L.T("Portal.SubmitPickup")</MudButton>
 
                 @if (_pickupConfirmed is not null)
                 {
                     <MudAlert Severity="Severity.Success">
-                        Demande enregistrée sous la référence <b>@_pickupConfirmed.ReferenceCode</b> ! Notre équipe va la valider sous peu.
+                        @(L.IsFrench ? "Demande enregistrée sous la référence" : "Request saved under reference") <b>@_pickupConfirmed.ReferenceCode</b> !
                     </MudAlert>
                 }
             </MudStack>
@@ -148,6 +148,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (!string.IsNullOrWhiteSpace(TicketParam)) _ticketNumber = TicketParam;
 
         var z = await Api.GetPublicZonesAsync();
@@ -171,10 +172,7 @@
             StateHasChanged();
             await RenderMapAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Ticket introuvable", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Orders.NotFound"), Severity.Error);
     }
 
     private async Task RenderMapAsync()
@@ -212,14 +210,17 @@
         if (res.IsSuccess)
         {
             _pickupConfirmed = res.Data;
-            Snackbar.Add("Demande envoyée !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Demande envoyée !" : "Pickup request sent!", Severity.Success);
         }
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
         SignalR.OnTrackingUpdated -= HandleTrackingRefresh;
         SignalR.OnDriverLocationUpdated -= HandleGpsUpdate;
+        L.OnChange -= HandleLang;
     }
 }

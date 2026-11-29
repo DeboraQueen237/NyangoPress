@@ -1,4 +1,5 @@
 @page "/customers"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -31,7 +32,7 @@
 @if (!Session.IsAuthenticated)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
-        Veuillez vous connecter (<a href="/login" style="color:#fff;text-decoration:underline;">Connexion</a>) en tant que Caissier, Manager ou Admin pour gérer les clients.
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
     </MudAlert>
 }
 else
@@ -40,7 +41,7 @@ else
         <div class="d-flex flex-wrap gap-3 align-center justify-space-between">
             <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged"
                           DebounceInterval="220" Immediate="true"
-                          Placeholder="@(L.IsFrench ? "Nom, téléphone, code client, N° ticket ou QR..." : "Name, phone, code, ticket or QR...")"
+                          Placeholder="@L.T("Customers.SearchPlaceholder")"
                           Variant="Variant.Outlined" Margin="Margin.Dense"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                           Style="min-width:260px;flex:1;" />
@@ -72,31 +73,31 @@ else
         <div class="np-desktop-only">
             <MudTable Items="_result.Items" Hover="true" Dense="true" Elevation="1" Class="rounded-xl">
                 <HeaderContent>
-                    <MudTh>Code</MudTh>
+                    <MudTh>@L.T("Customers.Code")</MudTh>
                     <MudTh>@L.T("Customers.FullName")</MudTh>
                     <MudTh>@L.T("Customers.Phone")</MudTh>
-                    <MudTh>Type</MudTh>
+                    <MudTh>@L.T("Customers.Type")</MudTh>
                     <MudTh>@L.T("Customers.OrdersCount")</MudTh>
                     <MudTh>@L.T("Customers.Balance")</MudTh>
                     <MudTh>@L.T("Customers.Points")</MudTh>
                     <MudTh>@L.T("Common.Actions")</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Code"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.CustomerCode</MudChip></MudTd>
+                    <MudTd DataLabel="@L.T("Customers.Code")"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.CustomerCode</MudChip></MudTd>
                     <MudTd DataLabel="@L.T("Customers.FullName")">
                         <MudText Typo="Typo.body2" Style="font-weight:600;">@context.FullName</MudText>
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@context.Email</MudText>
                     </MudTd>
                     <MudTd DataLabel="@L.T("Customers.Phone")">@context.Phone</MudTd>
-                    <MudTd DataLabel="Type">
+                    <MudTd DataLabel="@L.T("Customers.Type")">
                         <MudChip T="string" Size="Size.Small" Color="@(context.CustomerType == CustomerType.Corporate ? Color.Tertiary : Color.Info)">
-                            @(context.CustomerType == CustomerType.Corporate ? "B2B Pro" : "Particulier")
+                            @(context.CustomerType == CustomerType.Corporate ? L.T("Customers.CorporateSingle") : L.T("Customers.IndividualSingle"))
                         </MudChip>
                     </MudTd>
                     <MudTd DataLabel="@L.T("Customers.OrdersCount")">@context.OrdersCount</MudTd>
                     <MudTd DataLabel="@L.T("Customers.Balance")">
                         <MudText Color="@(context.OutstandingBalanceFcfa > 0 ? Color.Error : Color.Success)" Style="font-weight:600;">
-                            @context.OutstandingBalanceFcfa.ToString("N0") FCFA
+                            @context.OutstandingBalanceFcfa.ToString("N0") @L.T("Common.Fcfa")
                         </MudText>
                     </MudTd>
                     <MudTd DataLabel="@L.T("Customers.Points")">@context.LoyaltyPoints pts</MudTd>
@@ -120,12 +121,12 @@ else
                                 <MudText Typo="Typo.caption" Color="Color.Secondary">@c.CustomerCode · @c.Phone</MudText>
                             </div>
                             <MudChip T="string" Size="Size.Small" Color="@(c.CustomerType == CustomerType.Corporate ? Color.Tertiary : Color.Info)">
-                                @(c.CustomerType == CustomerType.Corporate ? "Pro" : "Part.")
+                                @(c.CustomerType == CustomerType.Corporate ? "B2B" : (L.IsFrench ? "Part." : "Indiv."))
                             </MudChip>
                         </div>
                         <div class="d-flex justify-space-between align-center mt-3">
                             <MudText Typo="Typo.body2" Color="@(c.OutstandingBalanceFcfa > 0 ? Color.Error : Color.Success)" Style="font-weight:600;">
-                                @c.OutstandingBalanceFcfa.ToString("N0") FCFA
+                                @c.OutstandingBalanceFcfa.ToString("N0") @L.T("Common.Fcfa")
                             </MudText>
                             <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Href="@($"/customers/{c.Id}")">
                                 @L.T("Common.View")
@@ -145,17 +146,17 @@ else
 <MudDialog @bind-Visible="_showCreateDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
     <TitleContent><MudText Typo="Typo.h6">@L.T("Customers.New")</MudText></TitleContent>
     <DialogContent>
-        <MudStack Spacing="2">
-            <MudSelect T="CustomerType" @bind-Value="_newType" Label="Type" Variant="Variant.Outlined" Margin="Margin.Dense">
-                <MudSelectItem Value="CustomerType.Individual">Particulier</MudSelectItem>
-                <MudSelectItem Value="CustomerType.Corporate">Entreprise / B2B</MudSelectItem>
+        <MudStack Spacing="3">
+            <MudSelect T="CustomerType" @bind-Value="_newType" Label="@L.T("Customers.Type")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="CustomerType.Individual">@L.T("Customers.IndividualSingle")</MudSelectItem>
+                <MudSelectItem Value="CustomerType.Corporate">@L.T("Customers.CorporateSingle")</MudSelectItem>
             </MudSelect>
             <MudTextField @bind-Value="_newName" Label="@L.T("Customers.FullName")" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" OnBlur="CheckDuplicatesAsync" />
             <MudTextField @bind-Value="_newPhone" Label="@L.T("Customers.Phone")" Placeholder="+2376..." Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" OnBlur="CheckDuplicatesAsync" />
             <MudTextField @bind-Value="_newWhatsApp" Label="@L.T("Customers.WhatsApp")" Variant="Variant.Outlined" Margin="Margin.Dense" />
             <MudTextField @bind-Value="_newEmail" Label="@L.T("Customers.Email")" Variant="Variant.Outlined" Margin="Margin.Dense" />
             <MudTextField @bind-Value="_newAddress" Label="@L.T("Customers.Address")" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudSelect T="PreferredLanguage" @bind-Value="_newLang" Label="Langue préférée" Variant="Variant.Outlined" Margin="Margin.Dense">
+            <MudSelect T="PreferredLanguage" @bind-Value="_newLang" Label="@L.T("Customers.PreferredLang")" Variant="Variant.Outlined" Margin="Margin.Dense">
                 <MudSelectItem Value="PreferredLanguage.Fr">Français</MudSelectItem>
                 <MudSelectItem Value="PreferredLanguage.En">English</MudSelectItem>
             </MudSelect>
@@ -168,7 +169,7 @@ else
                     {
                         <div>@d.CustomerCode · @d.FullName (@d.Phone)</div>
                     }
-                    <MudCheckBox @bind-Value="_ignoreDupWarning" Label="Créer malgré l'alerte de doublon" Dense="true" />
+                    <MudCheckBox @bind-Value="_ignoreDupWarning" Label="@L.T("Customers.IgnoreDuplicate")" Dense="true" />
                 </MudAlert>
             }
         </MudStack>
@@ -182,14 +183,14 @@ else
 <MudDialog @bind-Visible="_showMergeDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
     <TitleContent><MudText Typo="Typo.h6">@L.T("Customers.MergeDuplicates")</MudText></TitleContent>
     <DialogContent>
-        <MudStack Spacing="2">
-            <MudSelect T="Guid" @bind-Value="_mergePrimaryId" Label="Client principal à conserver" Variant="Variant.Outlined" Margin="Margin.Dense">
+        <MudStack Spacing="3">
+            <MudSelect T="Guid" @bind-Value="_mergePrimaryId" Label="@L.T("Customers.PrimaryToKeep")" Variant="Variant.Outlined" Margin="Margin.Dense">
                 @foreach (var c in _allLoaded)
                 {
                     <MudSelectItem Value="c.Id">@c.CustomerCode - @c.FullName (@c.Phone)</MudSelectItem>
                 }
             </MudSelect>
-            <MudSelect T="Guid" @bind-Value="_mergeDuplicateId" Label="Doublon à fusionner & archiver" Variant="Variant.Outlined" Margin="Margin.Dense">
+            <MudSelect T="Guid" @bind-Value="_mergeDuplicateId" Label="@L.T("Customers.DuplicateToArchive")" Variant="Variant.Outlined" Margin="Margin.Dense">
                 @foreach (var c in _allLoaded)
                 {
                     <MudSelectItem Value="c.Id">@c.CustomerCode - @c.FullName (@c.Phone)</MudSelectItem>
@@ -204,32 +205,33 @@ else
 </MudDialog>
 
 <MudDialog @bind-Visible="_showImportDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Import Clients (CSV / Excel)</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Customers.ImportTitle")</MudText></TitleContent>
     <DialogContent>
         <MudStack Spacing="3">
             <div class="d-flex flex-wrap gap-2">
                 <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => DownloadFileAsync("/api/customers/import/template/csv", "modele-clients.csv", "text/csv"))">
-                    Modèle CSV
+                    @L.T("Customers.TemplateCsv")
                 </MudButton>
                 <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => DownloadFileAsync("/api/customers/import/template/excel", "modele-clients.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))">
-                    Modèle Excel
+                    @L.T("Customers.TemplateExcel")
                 </MudButton>
             </div>
             <MudFileUpload T="IBrowserFile" FilesChanged="ImportFileAsync" Accept=".csv,.xlsx">
                 <CustomContent Context="fileUpload">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload" OnClick="@fileUpload.OpenFilePickerAsync">
-                        Choisir un fichier (.csv ou .xlsx)
+                        @L.T("Customers.ChooseFile")
                     </MudButton>
                 </CustomContent>
             </MudFileUpload>
             @if (_importResult is not null)
             {
                 <MudAlert Severity="@(_importResult.SkippedCount == 0 ? Severity.Success : Severity.Warning)">
-                    Importés : @_importResult.ImportedCount / @_importResult.TotalRows · Erreurs : @_importResult.SkippedCount
+                    @(L.IsFrench ? $"Importés : {_importResult.ImportedCount} / {_importResult.TotalRows} · Erreurs : {_importResult.SkippedCount}"
+                        : $"Imported: {_importResult.ImportedCount} / {_importResult.TotalRows} · Errors: {_importResult.SkippedCount}")
                 </MudAlert>
                 @foreach (var err in _importResult.Errors.Take(10))
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Error">Ligne @err.RowNumber (@err.RawIdentifier) : @err.Message</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Error">#@err.RowNumber (@err.RawIdentifier) : @err.Message</MudText>
                 }
             }
         </MudStack>
@@ -267,6 +269,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (Session.IsAuthenticated) await LoadAsync();
     }
 
@@ -282,7 +285,7 @@ else
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
         }
     }
 
@@ -333,7 +336,7 @@ else
             IgnoreDuplicateWarning: _ignoreDupWarning));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Client créé avec succès !", Severity.Success);
+            Snackbar.Add(L.T("Customers.CreatedSuccess"), Severity.Success);
             _showCreateDialog = false;
             await LoadAsync();
         }
@@ -341,7 +344,7 @@ else
         {
             if (res.Error?.Code == "Customer.DuplicateDetected")
                 await CheckDuplicatesAsync();
-            Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
         }
     }
 
@@ -360,13 +363,13 @@ else
         var res = await Api.MergeCustomersAsync(new MergeCustomersRequest(_mergePrimaryId, _mergeDuplicateId));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Clients fusionnés avec succès.", Severity.Success);
+            Snackbar.Add(L.T("Customers.MergedSuccess"), Severity.Success);
             _showMergeDialog = false;
             await LoadAsync();
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur fusion", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
         }
     }
 
@@ -382,7 +385,7 @@ else
         }
         else
         {
-            Snackbar.Add("Téléchargement refusé ou indisponible.", Severity.Warning);
+            Snackbar.Add(L.IsFrench ? "Téléchargement refusé ou indisponible." : "Download denied or unavailable.", Severity.Warning);
         }
     }
 
@@ -397,7 +400,11 @@ else
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur import", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
         }
     }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

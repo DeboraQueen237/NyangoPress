@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NyangoPress.Application.Orders;
+using NyangoPress.Domain.Customers;
 using NyangoPress.Domain.Orders;
 using NyangoPress.Infrastructure.Persistence;
 
@@ -14,7 +15,7 @@ public sealed class OrderQueries(AppDbContext db) : IOrderQueries
         var dayStart = new DateTimeOffset(targetDateUtc.UtcDateTime.Date, TimeSpan.Zero);
         var dayEnd = dayStart.AddDays(1);
 
-        var candidates = await db.Orders
+        var candidates = await db.Set<Order>()
             .AsNoTracking()
             .Include(o => o.Customer)
             .Where(o => o.Status != OrderStatus.Delivered &&
@@ -37,7 +38,7 @@ public sealed class OrderQueries(AppDbContext db) : IOrderQueries
         CancellationToken ct = default)
     {
         var cutoff = DateTimeOffset.UtcNow.AddDays(-minDaysPastPromised);
-        var orders = await db.Orders
+        var orders = await db.Set<Order>()
             .AsNoTracking()
             .Include(o => o.Customer)
             .Where(o => o.Status != OrderStatus.Delivered &&
@@ -58,7 +59,7 @@ public sealed class OrderQueries(AppDbContext db) : IOrderQueries
     public async Task<IReadOnlyList<Guid>> GetInactiveCustomerIdsAsync(int inactiveDays, CancellationToken ct = default)
     {
         var cutoff = DateTimeOffset.UtcNow.AddDays(-inactiveDays);
-        return await db.Customers
+        return await db.Set<Customer>()
             .AsNoTracking()
             .Where(c => !c.Orders.Any(o => o.CreatedAt >= cutoff))
             .Select(c => c.Id)
@@ -70,7 +71,7 @@ public sealed class OrderQueries(AppDbContext db) : IOrderQueries
         DateTimeOffset? toUtc = null,
         CancellationToken ct = default)
     {
-        var q = db.Orders.AsNoTracking().AsQueryable();
+        var q = db.Set<Order>().AsNoTracking().AsQueryable();
         if (fromUtc.HasValue) q = q.Where(o => o.CreatedAt >= fromUtc.Value);
         if (toUtc.HasValue) q = q.Where(o => o.CreatedAt <= toUtc.Value);
 

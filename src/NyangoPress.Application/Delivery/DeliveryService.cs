@@ -1,6 +1,8 @@
 using FluentValidation;
 using NyangoPress.Application.Common;
+using NyangoPress.Application.Common.Events;
 using NyangoPress.Application.Customers;
+using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Delivery;
 using NyangoPress.Domain.Orders;
 using NyangoPress.Shared.Common;
@@ -37,7 +39,7 @@ public sealed class DeliveryService(
     {
         var validation = await zoneValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<DeliveryZoneDto>("Delivery.ZoneValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<DeliveryZoneDto>("Delivery.ZoneValidationFailed", validation.Errors[0].ErrorMessage);
 
         var zone = new DeliveryZone
         {
@@ -62,11 +64,11 @@ public sealed class DeliveryService(
     {
         var validation = await zoneValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<DeliveryZoneDto>("Delivery.ZoneValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<DeliveryZoneDto>("Delivery.ZoneValidationFailed", validation.Errors[0].ErrorMessage);
 
         var zone = await store.GetZoneByIdAsync(id, ct);
         if (zone is null)
-            return Result.Failure<DeliveryZoneDto>("Delivery.ZoneNotFound", "Zone de livraison introuvable.");
+            return Dev2Result.Failure<DeliveryZoneDto>("Delivery.ZoneNotFound", "Zone de livraison introuvable.");
 
         zone.Name = request.Name.Trim();
         zone.Districts = request.Districts.Trim();
@@ -103,7 +105,7 @@ public sealed class DeliveryService(
     {
         var delivery = await store.GetDeliveryByIdAsync(deliveryId, ct);
         if (delivery is null)
-            return Result.Failure<DeliveryOrderDto>("Delivery.NotFound", "Mission de livraison introuvable.");
+            return Dev2Result.Failure<DeliveryOrderDto>("Delivery.NotFound", "Mission de livraison introuvable.");
 
         delivery.DriverId = request.DriverId;
         delivery.DriverName = request.DriverName.Trim();
@@ -123,11 +125,11 @@ public sealed class DeliveryService(
     {
         var delivery = await store.GetDeliveryByIdAsync(deliveryId, ct);
         if (delivery is null)
-            return Result.Failure<DeliveryOrderDto>("Delivery.NotFound", "Mission introuvable.");
+            return Dev2Result.Failure<DeliveryOrderDto>("Delivery.NotFound", "Mission introuvable.");
 
         if (currentUser.IsInRole(Roles.Driver) && delivery.DriverId.HasValue && currentUser.UserId.HasValue && delivery.DriverId.Value != currentUser.UserId.Value)
         {
-            return Result.Failure<DeliveryOrderDto>("Delivery.Forbidden", "Vous ne pouvez modifier que vos propres missions.");
+            return Dev2Result.Failure<DeliveryOrderDto>("Delivery.Forbidden", "Vous ne pouvez modifier que vos propres missions.");
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -158,18 +160,18 @@ public sealed class DeliveryService(
     {
         var delivery = await store.GetDeliveryByIdAsync(deliveryId, ct);
         if (delivery is null)
-            return Result.Failure<DeliveryOrderDto>("Delivery.NotFound", "Mission introuvable.");
+            return Dev2Result.Failure<DeliveryOrderDto>("Delivery.NotFound", "Mission introuvable.");
 
         var hasPhoto = !string.IsNullOrWhiteSpace(request.ProofPhotoDataUrl);
         var hasSig = !string.IsNullOrWhiteSpace(request.ProofSignatureDataUrl);
         var hasOtp = !string.IsNullOrWhiteSpace(request.OtpCode);
 
         if (!hasOtp && !hasPhoto && !hasSig)
-            return Result.Failure<DeliveryOrderDto>("Delivery.ProofRequired", "Une preuve est requise : code à 4 chiffres, photo ou signature.");
+            return Dev2Result.Failure<DeliveryOrderDto>("Delivery.ProofRequired", "Une preuve est requise : code à 4 chiffres, photo ou signature.");
 
         // RG-09: when OTP is supplied, verify it strictly matches
         if (hasOtp && !string.Equals(request.OtpCode!.Trim(), delivery.OtpCode, StringComparison.Ordinal))
-            return Result.Failure<DeliveryOrderDto>("Delivery.InvalidOtp", "Code de remise à 4 chiffres incorrect (RG-09).");
+            return Dev2Result.Failure<DeliveryOrderDto>("Delivery.InvalidOtp", "Code de remise à 4 chiffres incorrect (RG-09).");
 
         var now = DateTimeOffset.UtcNow;
         if (hasPhoto)
@@ -199,7 +201,7 @@ public sealed class DeliveryService(
                     OrderItemId = item.Id,
                     FromStatus = DomainItemStatus.Ready,
                     ToStatus = DomainItemStatus.Delivered,
-                    ChangedBy = currentUser.DisplayName,
+                    ChangedBy = (currentUser.UserName ?? "System"),
                     ChangedByUserId = currentUser.UserId,
                     ChangedAt = now,
                     Notes = "Livré à domicile avec preuve de remise"
@@ -220,7 +222,7 @@ public sealed class DeliveryService(
     public async Task<Result<DeliveryTourDto>> CreateTourAsync(CreateTourRequest request, CancellationToken ct = default)
     {
         if (request.DeliveryOrderIds.Count == 0)
-            return Result.Failure<DeliveryTourDto>("Delivery.TourEmpty", "Sélectionnez au moins une livraison pour créer la tournée.");
+            return Dev2Result.Failure<DeliveryTourDto>("Delivery.TourEmpty", "Sélectionnez au moins une livraison pour créer la tournée.");
 
         var tour = new DeliveryTour
         {
@@ -263,7 +265,7 @@ public sealed class DeliveryService(
     {
         var tour = await store.GetTourByIdAsync(tourId, ct);
         if (tour is null)
-            return Result.Failure<DeliveryTourDto>("Delivery.TourNotFound", "Tournée introuvable.");
+            return Dev2Result.Failure<DeliveryTourDto>("Delivery.TourNotFound", "Tournée introuvable.");
 
         for (var idx = 0; idx < request.OrderedDeliveryIds.Count; idx++)
         {
@@ -279,7 +281,7 @@ public sealed class DeliveryService(
     {
         var tour = await store.GetTourByIdAsync(tourId, ct);
         if (tour is null)
-            return Result.Failure<DeliveryTourDto>("Delivery.TourNotFound", "Tournée introuvable.");
+            return Dev2Result.Failure<DeliveryTourDto>("Delivery.TourNotFound", "Tournée introuvable.");
 
         var now = DateTimeOffset.UtcNow;
         tour.IsStarted = true;
@@ -300,7 +302,7 @@ public sealed class DeliveryService(
     {
         var validation = await locationValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<DriverLocationDto>("Delivery.LocationInvalid", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<DriverLocationDto>("Delivery.LocationInvalid", validation.Errors[0].ErrorMessage);
 
         var driverId = currentUser.UserId ?? Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -308,7 +310,7 @@ public sealed class DeliveryService(
         {
             BranchId = currentUser.BranchId,
             DriverId = driverId,
-            DriverName = currentUser.DisplayName,
+            DriverName = (currentUser.UserName ?? "System"),
             DeliveryOrderId = request.DeliveryOrderId,
             Latitude = request.Latitude,
             Longitude = request.Longitude,
@@ -326,7 +328,7 @@ public sealed class DeliveryService(
             ticket = delivery?.Order?.TicketNumber;
         }
 
-        await realtimeNotifier.NotifyDriverLocationAsync(driverId, currentUser.DisplayName, request.DeliveryOrderId, ticket, request.Latitude, request.Longitude, now, ct);
+        await realtimeNotifier.NotifyDriverLocationAsync(driverId, (currentUser.UserName ?? "System"), request.DeliveryOrderId, ticket, request.Latitude, request.Longitude, now, ct);
         return Result.Success(MapLocation(loc));
     }
 
@@ -337,7 +339,7 @@ public sealed class DeliveryService(
     {
         var pr = await store.GetPickupRequestByIdAsync(id, ct);
         if (pr is null)
-            return Result.Failure<PickupRequestDto>("Delivery.PickupRequestNotFound", "Demande de collecte introuvable.");
+            return Dev2Result.Failure<PickupRequestDto>("Delivery.PickupRequestNotFound", "Demande de collecte introuvable.");
 
         pr.Status = request.Approve ? DomainPickupRequestStatus.Approved : DomainPickupRequestStatus.Rejected;
         pr.ReviewNotes = request.ReviewNotes?.Trim();
@@ -357,21 +359,21 @@ public sealed class DeliveryService(
         var customer = await customerStore.GetByIdAsync(delivery.CustomerId, includeDetails: false, ct);
         if (customer is not null)
         {
-            await notificationService.EnqueueAsync(
-                new NotificationRequest(
-                    templateKey,
-                    customer.Id,
-                    null,
-                    customer.Email,
-                    customer.WhatsAppNumber ?? customer.Phone,
-                    new Dictionary<string, string>
-                    {
-                        ["customer_name"] = customer.FullName,
-                        ["ticket"] = ticket,
-                        ["otp_code"] = delivery.OtpCode,
-                        ["driver_name"] = delivery.DriverName ?? string.Empty
-                    }),
-                ct);
+            await notificationService.SendCustomerNotificationAsync(
+                templateKey,
+                customer.Id,
+                customer.FullName,
+                customer.Email,
+                customer.WhatsAppNumber ?? customer.Phone,
+                new Dictionary<string, string>
+                {
+                    ["CustomerName"] = customer.FullName,
+                    ["TicketNumber"] = ticket,
+                    ["OtpCode"] = delivery.OtpCode,
+                    ["DriverName"] = delivery.DriverName ?? string.Empty
+                },
+                correlationId: $"delivery:{delivery.Id}:{delivery.Status}",
+                ct: ct);
         }
 
         await realtimeNotifier.NotifyDeliveryStatusChangedAsync(delivery.Id, ticket, delivery.Status.ToString(), ct);
@@ -458,11 +460,11 @@ public sealed class PublicTrackingService(
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(ticketNumber) || string.IsNullOrWhiteSpace(trackingCode))
-            return Result.Failure<PublicOrderTrackingDto>("Tracking.InvalidCredentials", "Numéro de ticket et code de suivi requis.");
+            return Dev2Result.Failure<PublicOrderTrackingDto>("Tracking.InvalidCredentials", "Numéro de ticket et code de suivi requis.");
 
         var order = await store.GetOrderByTicketAndCodeAsync(ticketNumber.Trim().ToUpperInvariant(), trackingCode.Trim().ToUpperInvariant(), ct);
         if (order is null)
-            return Result.Failure<PublicOrderTrackingDto>("Tracking.NotFound", "Aucune commande ne correspond à ce ticket et ce code.");
+            return Dev2Result.Failure<PublicOrderTrackingDto>("Tracking.NotFound", "Aucune commande ne correspond à ce ticket et ce code.");
 
         PublicDeliveryTrackingDto? deliveryTracking = null;
         if (order.DeliveryOrder is not null)
@@ -523,11 +525,11 @@ public sealed class PublicTrackingService(
     {
         var validation = await pickupValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<PublicPickupRequestResultDto>("Tracking.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<PublicPickupRequestResultDto>("Tracking.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var zone = await store.GetZoneByIdAsync(request.ZoneId, ct);
         if (zone is null || !zone.IsActive)
-            return Result.Failure<PublicPickupRequestResultDto>("Delivery.ZoneInvalid", "Zone de collecte invalide.");
+            return Dev2Result.Failure<PublicPickupRequestResultDto>("Delivery.ZoneInvalid", "Zone de collecte invalide.");
 
         var pr = new PickupRequest
         {

@@ -1,21 +1,24 @@
 using System.Security.Cryptography;
 using FluentValidation;
 using NyangoPress.Application.Common;
+using NyangoPress.Application.Common.Events;
 using NyangoPress.Application.Customers;
+using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Delivery;
 using NyangoPress.Domain.Orders;
 using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Delivery;
 using NyangoPress.Shared.Orders;
-using DomainItemStatus = NyangoPress.Domain.Orders.ItemStatus;
-using DomainOrderStatus = NyangoPress.Domain.Orders.OrderStatus;
-using DomainDeliveryOption = NyangoPress.Domain.Orders.DeliveryOption;
-using DomainTreatmentSubStep = NyangoPress.Domain.Orders.TreatmentSubStep;
 using DomainClaimStatus = NyangoPress.Domain.Orders.ClaimStatus;
 using DomainDeliveryMissionType = NyangoPress.Domain.Delivery.DeliveryMissionType;
+using DomainDeliveryOption = NyangoPress.Domain.Orders.DeliveryOption;
 using DomainDeliveryStatus = NyangoPress.Domain.Delivery.DeliveryStatus;
+using DomainItemStatus = NyangoPress.Domain.Orders.ItemStatus;
+using DomainOrderStatus = NyangoPress.Domain.Orders.OrderStatus;
+using DomainTreatmentSubStep = NyangoPress.Domain.Orders.TreatmentSubStep;
 using SharedDeliveryOption = NyangoPress.Shared.Orders.DeliveryOption;
 using SharedItemStatus = NyangoPress.Shared.Orders.ItemStatus;
+using SharedPagedOrderSummary = NyangoPress.Shared.Common.PagedResult<NyangoPress.Shared.Orders.OrderSummaryDto>;
 using SharedTreatmentSubStep = NyangoPress.Shared.Orders.TreatmentSubStep;
 
 namespace NyangoPress.Application.Orders;
@@ -43,14 +46,14 @@ public sealed class OrderService(
     private const string DefaultTermsSummary =
         "Frais de garde applicables après 7 jours de disponibilité. Articles non réclamés après 60 jours éligibles aux enchères selon les CGV NyangoPress.";
 
-    public Task<PagedResult<OrderSummaryDto>> SearchAsync(OrderQueryParams query, CancellationToken ct = default)
+    public Task<SharedPagedOrderSummary> SearchAsync(OrderQueryParams query, CancellationToken ct = default)
         => orderStore.SearchAsync(query, ct);
 
     public async Task<Result<OrderDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var order = await orderStore.GetByIdAsync(id, includeDetails: true, ct);
         return order is null
-            ? Result.Failure<OrderDto>("Order.NotFound", "Commande introuvable.")
+            ? Dev2Result.Failure<OrderDto>("Order.NotFound", "Commande introuvable.")
             : Result.Success(MapToDto(order));
     }
 
@@ -58,7 +61,7 @@ public sealed class OrderService(
     {
         var order = await orderStore.GetByTicketAsync(ticketNumber.Trim().ToUpperInvariant(), includeDetails: true, ct);
         return order is null
-            ? Result.Failure<OrderDto>("Order.NotFound", "Ticket introuvable.")
+            ? Dev2Result.Failure<OrderDto>("Order.NotFound", "Ticket introuvable.")
             : Result.Success(MapToDto(order));
     }
 
@@ -66,7 +69,7 @@ public sealed class OrderService(
     {
         var customer = await customerStore.GetByIdAsync(request.CustomerId, includeDetails: true, ct);
         if (customer is null)
-            return Result.Failure<OrderPricePreviewDto>("Customer.NotFound", "Client introuvable.");
+            return Dev2Result.Failure<OrderPricePreviewDto>("Customer.NotFound", "Client introuvable.");
 
         decimal deliveryFee = 0m;
         if (request.DeliveryOption != SharedDeliveryOption.StorePickup && request.DeliveryZoneId.HasValue)
@@ -154,21 +157,21 @@ public sealed class OrderService(
     {
         var validation = await createValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<OrderDto>("Order.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<OrderDto>("Order.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var customer = await customerStore.GetByIdAsync(request.CustomerId, includeDetails: true, ct);
         if (customer is null)
-            return Result.Failure<OrderDto>("Customer.NotFound", "Client introuvable.");
+            return Dev2Result.Failure<OrderDto>("Customer.NotFound", "Client introuvable.");
 
         DeliveryZone? zone = null;
         if (request.DeliveryOption != SharedDeliveryOption.StorePickup)
         {
             if (!request.DeliveryZoneId.HasValue)
-                return Result.Failure<OrderDto>("Order.DeliveryZoneRequired", "La zone de livraison est obligatoire.");
+                return Dev2Result.Failure<OrderDto>("Order.DeliveryZoneRequired", "La zone de livraison est obligatoire.");
 
             zone = await orderStore.GetDeliveryZoneByIdAsync(request.DeliveryZoneId.Value, ct);
             if (zone is null || !zone.IsActive)
-                return Result.Failure<OrderDto>("Order.DeliveryZoneInvalid", "Zone de livraison invalide ou inactive.");
+                return Dev2Result.Failure<OrderDto>("Order.DeliveryZoneInvalid", "Zone de livraison invalide ou inactive.");
         }
 
         var deliveryFee = zone?.FeeFcfa ?? 0m;
@@ -269,7 +272,7 @@ public sealed class OrderService(
                 FromStatus = null,
                 ToStatus = DomainItemStatus.Received,
                 SubStep = DomainTreatmentSubStep.None,
-                ChangedBy = currentUser.DisplayName,
+                ChangedBy = (currentUser.UserName ?? "System"),
                 ChangedByUserId = currentUser.UserId,
                 ChangedAt = now,
                 Notes = "Dépôt initial enregistré"
@@ -336,22 +339,22 @@ public sealed class OrderService(
             new OrderCreatedEvent(order.Id, order.TicketNumber, order.CustomerId, order.TotalFcfa, order.PromisedAt),
             ct);
 
-        await notificationService.EnqueueAsync(
-            new NotificationRequest(
-                "order.received",
-                customer.Id,
-                null,
-                customer.Email,
-                customer.WhatsAppNumber ?? customer.Phone,
-                new Dictionary<string, string>
-                {
-                    ["customer_name"] = customer.FullName,
-                    ["ticket"] = order.TicketNumber,
-                    ["tracking_code"] = order.TrackingCode,
-                    ["amount"] = order.TotalFcfa.ToString("N0"),
-                    ["ready_date"] = order.PromisedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                }),
-            ct);
+        await notificationService.SendCustomerNotificationAsync(
+            NotificationTemplateKeys.OrderCreated,
+            customer.Id,
+            customer.FullName,
+            customer.Email,
+            customer.WhatsAppNumber ?? customer.Phone,
+            new Dictionary<string, string>
+            {
+                ["CustomerName"] = customer.FullName,
+                ["TicketNumber"] = order.TicketNumber,
+                ["TrackingCode"] = order.TrackingCode,
+                ["ItemCount"] = order.Items.Count.ToString(),
+                ["EstimatedDate"] = order.PromisedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            },
+            correlationId: $"order:{order.Id}:created",
+            ct: ct);
 
         await realtimeNotifier.NotifyOrderUpdatedAsync(order.Id, order.TicketNumber, ct);
 
@@ -366,10 +369,10 @@ public sealed class OrderService(
     {
         var item = await orderStore.GetItemByIdAsync(itemId, ct);
         if (item is null || item.OrderId != orderId)
-            return Result.Failure<OrderItemDto>("OrderItem.NotFound", "Article introuvable.");
+            return Dev2Result.Failure<OrderItemDto>("OrderItem.NotFound", "Article introuvable.");
 
         if (item.RowVersion != request.RowVersion)
-            return Result.Failure<OrderItemDto>("OrderItem.ConcurrencyConflict", "Cet article a été modifié simultanément.");
+            return Dev2Result.Failure<OrderItemDto>("OrderItem.ConcurrencyConflict", "Cet article a été modifié simultanément.");
 
         item.Color = request.Color?.Trim();
         item.Brand = request.Brand?.Trim();
@@ -389,10 +392,10 @@ public sealed class OrderService(
     {
         var item = await orderStore.GetItemByIdAsync(itemId, ct);
         if (item is null || item.OrderId != orderId)
-            return Result.Failure<ItemPhotoDto>("OrderItem.NotFound", "Article introuvable.");
+            return Dev2Result.Failure<ItemPhotoDto>("OrderItem.NotFound", "Article introuvable.");
 
         if (string.IsNullOrWhiteSpace(request.Base64DataUrl))
-            return Result.Failure<ItemPhotoDto>("OrderItem.InvalidPhoto", "Photo invalide.");
+            return Dev2Result.Failure<ItemPhotoDto>("OrderItem.InvalidPhoto", "Photo invalide.");
 
         var stored = await fileStorage.SaveBase64ImageAsync(request.Base64DataUrl, "items", item.QrCode, ct);
         var photo = new ItemPhoto
@@ -426,10 +429,10 @@ public sealed class OrderService(
     {
         var item = await orderStore.GetItemByIdAsync(itemId, ct);
         if (item is null || item.Order is null)
-            return Result.Failure<OrderItemDto>("OrderItem.NotFound", "Article introuvable.");
+            return Dev2Result.Failure<OrderItemDto>("OrderItem.NotFound", "Article introuvable.");
 
         if (request.RowVersion.HasValue && item.RowVersion != request.RowVersion.Value)
-            return Result.Failure<OrderItemDto>("OrderItem.ConcurrencyConflict", "Cet article vient d'être mis à jour par un autre opérateur.");
+            return Dev2Result.Failure<OrderItemDto>("OrderItem.ConcurrencyConflict", "Cet article vient d'être mis à jour par un autre opérateur.");
 
         return await TransitionItemAsync(item, request.TargetStatus.ToDomain(), request.SubStep.ToDomain(), request.StorageLocationId, request.Notes, ct);
     }
@@ -437,11 +440,11 @@ public sealed class OrderService(
     public async Task<Result<QrScanResultDto>> ScanQrAsync(QrScanRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.QrCode))
-            return Result.Failure<QrScanResultDto>("Qr.Empty", "Code QR requis.");
+            return Dev2Result.Failure<QrScanResultDto>("Qr.Empty", "Code QR requis.");
 
         var item = await orderStore.GetItemByQrAsync(request.QrCode.Trim(), ct);
         if (item is null || item.Order is null)
-            return Result.Failure<QrScanResultDto>("Qr.NotFound", $"Aucun article trouvé pour le QR '{request.QrCode}'.");
+            return Dev2Result.Failure<QrScanResultDto>("Qr.NotFound", $"Aucun article trouvé pour le QR '{request.QrCode}'.");
 
         var previous = item.Status.ToShared();
         var target = request.TargetStatus.HasValue
@@ -461,7 +464,7 @@ public sealed class OrderService(
 
         var transition = await TransitionItemAsync(item, target.Value, request.SubStep.ToDomain(), request.StorageLocationId, request.Notes ?? "Scan QR", ct);
         if (transition.IsFailure)
-            return Result.Failure<QrScanResultDto>(transition.Error.Code, transition.Error.Message);
+            return Dev2Result.Failure<QrScanResultDto>(transition.Error.Code, transition.Error.Message);
 
         return Result.Success(new QrScanResultDto(
             true,
@@ -483,7 +486,7 @@ public sealed class OrderService(
     {
         if (!ItemStateMachine.CanTransition(item.Status, targetStatus))
         {
-            return Result.Failure<OrderItemDto>(
+            return Dev2Result.Failure<OrderItemDto>(
                 "Order.InvalidTransition",
                 $"Transition interdite de '{item.Status}' vers '{targetStatus}'.");
         }
@@ -497,7 +500,7 @@ public sealed class OrderService(
         {
             var locationResult = await AssignStorageInternalAsync(item, storageLocationId.Value, ct);
             if (locationResult.IsFailure)
-                return Result.Failure<OrderItemDto>(locationResult.Error.Code, locationResult.Error.Message);
+                return Dev2Result.Failure<OrderItemDto>(locationResult.Error.Code, locationResult.Error.Message);
         }
 
         if (targetStatus is DomainItemStatus.Delivered or DomainItemStatus.Cancelled && item.StorageLocationId.HasValue)
@@ -523,7 +526,7 @@ public sealed class OrderService(
             FromStatus = previousItemStatus,
             ToStatus = targetStatus,
             SubStep = item.TreatmentSubStep,
-            ChangedBy = currentUser.DisplayName,
+            ChangedBy = (currentUser.UserName ?? "System"),
             ChangedByUserId = currentUser.UserId,
             ChangedAt = now,
             Notes = notes?.Trim()
@@ -542,26 +545,26 @@ public sealed class OrderService(
             {
                 DomainItemStatus.InTreatment => "order.inprogress",
                 DomainItemStatus.QualityCheck => "order.quality",
-                DomainItemStatus.Ready => "order.ready",
+                DomainItemStatus.Ready => NotificationTemplateKeys.OrderReady,
                 _ => null
             };
             if (template is not null)
             {
-                await notificationService.EnqueueAsync(
-                    new NotificationRequest(
-                        template,
-                        order.CustomerId,
-                        null,
-                        order.Customer.Email,
-                        order.Customer.WhatsAppNumber ?? order.Customer.Phone,
-                        new Dictionary<string, string>
-                        {
-                            ["customer_name"] = order.Customer.FullName,
-                            ["ticket"] = order.TicketNumber,
-                            ["item"] = $"{item.GarmentName} ({item.ServiceName})",
-                            ["balance"] = order.BalanceFcfa.ToString("N0")
-                        }),
-                    ct);
+                await notificationService.SendCustomerNotificationAsync(
+                    template,
+                    order.CustomerId,
+                    order.Customer.FullName,
+                    order.Customer.Email,
+                    order.Customer.WhatsAppNumber ?? order.Customer.Phone,
+                    new Dictionary<string, string>
+                    {
+                        ["CustomerName"] = order.Customer.FullName,
+                        ["TicketNumber"] = order.TicketNumber,
+                        ["Item"] = $"{item.GarmentName} ({item.ServiceName})",
+                        ["Balance"] = order.BalanceFcfa.ToString("N0")
+                    },
+                    correlationId: $"order:{order.Id}:{template}",
+                    ct: ct);
             }
         }
 
@@ -575,21 +578,21 @@ public sealed class OrderService(
     {
         var validation = await pickupValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<OrderDto>("Order.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<OrderDto>("Order.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var order = await orderStore.GetByIdAsync(orderId, includeDetails: true, ct);
         if (order is null)
-            return Result.Failure<OrderDto>("Order.NotFound", "Commande introuvable.");
+            return Dev2Result.Failure<OrderDto>("Order.NotFound", "Commande introuvable.");
 
         if (request.RowVersion.HasValue && order.RowVersion != request.RowVersion.Value)
-            return Result.Failure<OrderDto>("Order.ConcurrencyConflict", "Cette commande a été modifiée simultanément par un autre caissier.");
+            return Dev2Result.Failure<OrderDto>("Order.ConcurrencyConflict", "Cette commande a été modifiée simultanément par un autre caissier.");
 
         if (order.Status == DomainOrderStatus.Cancelled)
-            return Result.Failure<OrderDto>("Order.AlreadyCancelled", "Impossible de retirer une commande annulée.");
+            return Dev2Result.Failure<OrderDto>("Order.AlreadyCancelled", "Impossible de retirer une commande annulée.");
 
         var eligibleItems = order.Items.Where(i => i.Status is DomainItemStatus.Ready or DomainItemStatus.Unclaimed).ToList();
         if (eligibleItems.Count == 0)
-            return Result.Failure<OrderDto>("Order.NoItemsReadyForPickup", "Aucun article prêt pour le retrait.");
+            return Dev2Result.Failure<OrderDto>("Order.NoItemsReadyForPickup", "Aucun article prêt pour le retrait.");
 
         order.PaidFcfa += request.PaymentCollectedFcfa;
 
@@ -598,21 +601,21 @@ public sealed class OrderService(
         {
             if (!request.OverrideUnpaidBalance)
             {
-                return Result.Failure<OrderDto>(
+                return Dev2Result.Failure<OrderDto>(
                     "Order.UnpaidBalance",
                     $"Solde restant de {order.BalanceFcfa:N0} FCFA à régler avant le retrait (RG-03).");
             }
 
             if (!currentUser.IsInRole(Roles.Admin) && !currentUser.IsInRole(Roles.Manager))
             {
-                return Result.Failure<OrderDto>(
+                return Dev2Result.Failure<OrderDto>(
                     "Order.OverrideForbidden",
                     "Seul un Administrateur ou un Manager peut autoriser un retrait avec solde impayé.");
             }
 
             order.BalanceOverrideUsed = true;
             order.BalanceOverrideReason = request.OverrideReason?.Trim();
-            order.BalanceOverrideBy = currentUser.DisplayName;
+            order.BalanceOverrideBy = (currentUser.UserName ?? "System");
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -642,7 +645,7 @@ public sealed class OrderService(
                 OrderItemId = item.Id,
                 FromStatus = prev,
                 ToStatus = DomainItemStatus.Delivered,
-                ChangedBy = currentUser.DisplayName,
+                ChangedBy = (currentUser.UserName ?? "System"),
                 ChangedByUserId = currentUser.UserId,
                 ChangedAt = now,
                 Notes = order.BalanceOverrideUsed
@@ -674,21 +677,21 @@ public sealed class OrderService(
     {
         var validation = await cancelValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<OrderDto>("Order.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<OrderDto>("Order.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var order = await orderStore.GetByIdAsync(orderId, includeDetails: true, ct);
         if (order is null)
-            return Result.Failure<OrderDto>("Order.NotFound", "Commande introuvable.");
+            return Dev2Result.Failure<OrderDto>("Order.NotFound", "Commande introuvable.");
 
         if (request.RowVersion.HasValue && order.RowVersion != request.RowVersion.Value)
-            return Result.Failure<OrderDto>("Order.ConcurrencyConflict", "Cette commande a été modifiée simultanément.");
+            return Dev2Result.Failure<OrderDto>("Order.ConcurrencyConflict", "Cette commande a été modifiée simultanément.");
 
         if (order.Status == DomainOrderStatus.Cancelled)
-            return Result.Failure<OrderDto>("Order.AlreadyCancelled", "Cette commande est déjà annulée.");
+            return Dev2Result.Failure<OrderDto>("Order.AlreadyCancelled", "Cette commande est déjà annulée.");
 
         if (order.Items.Any(i => !ItemStateMachine.CanTransition(i.Status, DomainItemStatus.Cancelled) && i.Status != DomainItemStatus.Cancelled))
         {
-            return Result.Failure<OrderDto>(
+            return Dev2Result.Failure<OrderDto>(
                 "Order.CannotCancelAfterTreatmentStarted",
                 "Annulation impossible : au moins un article est déjà en traitement, prêt, livré ou aux enchères.");
         }
@@ -704,7 +707,7 @@ public sealed class OrderService(
                 OrderItemId = item.Id,
                 FromStatus = prev,
                 ToStatus = DomainItemStatus.Cancelled,
-                ChangedBy = currentUser.DisplayName,
+                ChangedBy = (currentUser.UserName ?? "System"),
                 ChangedByUserId = currentUser.UserId,
                 ChangedAt = now,
                 Notes = $"Annulation : {request.Reason.Trim()}"
@@ -712,7 +715,7 @@ public sealed class OrderService(
         }
 
         order.CancellationReason = request.Reason.Trim();
-        order.CancelledBy = currentUser.DisplayName;
+        order.CancelledBy = (currentUser.UserName ?? "System");
         order.CancelledAt = now;
         order.RefreshStatus(now);
 
@@ -738,11 +741,11 @@ public sealed class OrderService(
     {
         var validation = await claimValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<ClaimDto>("Claim.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<ClaimDto>("Claim.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var order = await orderStore.GetByIdAsync(orderId, includeDetails: true, ct);
         if (order is null)
-            return Result.Failure<ClaimDto>("Order.NotFound", "Commande introuvable.");
+            return Dev2Result.Failure<ClaimDto>("Order.NotFound", "Commande introuvable.");
 
         string? photoPath = null;
         string? photoUrl = null;
@@ -763,7 +766,7 @@ public sealed class OrderService(
             Status = DomainClaimStatus.Open,
             PhotoStoragePath = photoPath,
             PhotoPublicUrl = photoUrl,
-            OpenedBy = currentUser.DisplayName,
+            OpenedBy = (currentUser.UserName ?? "System"),
             OpenedAt = DateTimeOffset.UtcNow
         };
 
@@ -780,16 +783,16 @@ public sealed class OrderService(
     {
         var validation = await resolveClaimValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<ClaimDto>("Claim.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<ClaimDto>("Claim.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var claim = await orderStore.GetClaimByIdAsync(claimId, ct);
         if (claim is null)
-            return Result.Failure<ClaimDto>("Claim.NotFound", "Réclamation introuvable.");
+            return Dev2Result.Failure<ClaimDto>("Claim.NotFound", "Réclamation introuvable.");
 
         claim.Status = request.Status.ToDomain();
         claim.ResolutionNotes = request.ResolutionNotes.Trim();
         claim.GoodwillGestureFcfa = request.GoodwillGestureFcfa;
-        claim.ResolvedBy = currentUser.DisplayName;
+        claim.ResolvedBy = (currentUser.UserName ?? "System");
         claim.ResolvedAt = DateTimeOffset.UtcNow;
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -828,11 +831,11 @@ public sealed class OrderService(
     {
         var validation = await storageValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<StorageLocationDto>("Storage.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<StorageLocationDto>("Storage.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var code = StorageLocation.BuildCode(request.Aisle, request.Rack, request.HangerNumber);
         if (await orderStore.StorageLocationCodeExistsAsync(code, ct))
-            return Result.Failure<StorageLocationDto>("Storage.DuplicateCode", $"L'emplacement '{code}' existe déjà.");
+            return Dev2Result.Failure<StorageLocationDto>("Storage.DuplicateCode", $"L'emplacement '{code}' existe déjà.");
 
         var loc = new StorageLocation
         {
@@ -854,7 +857,7 @@ public sealed class OrderService(
     {
         var item = await orderStore.GetItemByIdAsync(itemId, ct);
         if (item is null)
-            return Result.Failure<OrderItemDto>("OrderItem.NotFound", "Article introuvable.");
+            return Dev2Result.Failure<OrderItemDto>("OrderItem.NotFound", "Article introuvable.");
 
         var result = await AssignStorageInternalAsync(item, request.StorageLocationId, ct);
         if (result.IsFailure)
@@ -869,10 +872,10 @@ public sealed class OrderService(
     {
         var target = await orderStore.GetStorageLocationByIdAsync(storageLocationId, ct);
         if (target is null)
-            return Result.Failure<OrderItemDto>("Storage.NotFound", "Emplacement introuvable.");
+            return Dev2Result.Failure<OrderItemDto>("Storage.NotFound", "Emplacement introuvable.");
 
         if (target.IsOccupied && target.CurrentOrderItemId != item.Id)
-            return Result.Failure<OrderItemDto>("Storage.AlreadyOccupied", $"L'emplacement '{target.Code}' est déjà occupé.");
+            return Dev2Result.Failure<OrderItemDto>("Storage.AlreadyOccupied", $"L'emplacement '{target.Code}' est déjà occupé.");
 
         if (item.StorageLocationId.HasValue && item.StorageLocationId.Value != target.Id)
         {

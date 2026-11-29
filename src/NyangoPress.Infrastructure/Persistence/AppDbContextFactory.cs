@@ -12,7 +12,7 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
     {
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
         var conn = Environment.GetEnvironmentVariable("NYANGOPRESS_PG_CONN")
-                   ?? "Host=localhost;Port=5432;Database=nyangopress;Username=nyango;Password=nyango";
+                   ?? "Host=localhost;Port=5433;Database=nyangopress;Username=nyango;Password=changez-moi-svp";
         optionsBuilder.UseNpgsql(conn);
         return new AppDbContext(optionsBuilder.Options);
     }

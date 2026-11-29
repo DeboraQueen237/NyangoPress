@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Delivery;
 
-public class PickupRequest : BaseEntity
+public class PickupRequest : Dev2Entity
 {
     public string ReferenceCode { get; set; } = string.Empty;
     public string CustomerName { get; set; } = string.Empty;

@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Delivery;
 
-public class DeliveryZone : BaseEntity
+public class DeliveryZone : Dev2Entity
 {
     public string Name { get; set; } = string.Empty;
     public string Districts { get; set; } = string.Empty;

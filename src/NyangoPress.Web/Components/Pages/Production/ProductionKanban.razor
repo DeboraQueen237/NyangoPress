@@ -10,10 +10,10 @@
 
 <NpPageHeader Title="@L.T("Production.Title")" Subtitle="@L.T("Production.Subtitle")" Icon="@Icons.Material.Filled.ViewKanban">
     <Actions>
-        <MudSelect T="string" Value="_serviceFilter" ValueChanged="OnServiceFilterChanged" Label="Traitement" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:170px;">
+        <MudSelect T="string" Value="_serviceFilter" ValueChanged="OnServiceFilterChanged" Label="@L.T("Production.TreatmentFilter")" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="min-width:170px;">
             @foreach (var s in _services)
             {
-                <MudSelectItem T="string" Value="s.Code">@s.NameFr</MudSelectItem>
+                <MudSelectItem T="string" Value="s.Code">@(L.IsFrench ? s.NameFr : s.NameEn)</MudSelectItem>
             }
         </MudSelect>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@L.T("Common.Refresh")</MudButton>
@@ -23,7 +23,7 @@
 @if (!Session.IsAuthenticated)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
-        Connectez-vous (<a href="/login" style="color:#fff;text-decoration:underline;">Opérateur / Manager / Caissier</a>) pour piloter la file de production.
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
     </MudAlert>
 }
 else
@@ -39,7 +39,7 @@ else
     else
     {
         <div class="np-kanban-grid">
-            @foreach (var col in _columns)
+            @foreach (var col in Columns)
             {
                 var cards = _items.Where(i => i.Status == col.Status).ToList();
                 <div class="np-kanban-column">
@@ -77,24 +77,24 @@ else
                                 <div class="d-flex flex-wrap gap-1 mt-2">
                                     @if (card.Status == ItemStatus.Received)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => AdvanceAsync(card, ItemStatus.Sorted))">Trier →</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => AdvanceAsync(card, ItemStatus.Sorted))">@L.T("Production.SortBtn")</MudButton>
                                     }
                                     else if (card.Status == ItemStatus.Sorted)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => AdvanceAsync(card, ItemStatus.InTreatment, TreatmentSubStep.Washing))">Traiter →</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => AdvanceAsync(card, ItemStatus.InTreatment, TreatmentSubStep.Washing))">@L.T("Production.TreatBtn")</MudButton>
                                     }
                                     else if (card.Status == ItemStatus.InTreatment)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" OnClick="@(() => AdvanceAsync(card, ItemStatus.QualityCheck))">Contrôle →</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" OnClick="@(() => AdvanceAsync(card, ItemStatus.QualityCheck))">@L.T("Production.QualityBtn")</MudButton>
                                     }
                                     else if (card.Status == ItemStatus.QualityCheck)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => OpenReadyModal(card))">Prêt ✓</MudButton>
-                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => AdvanceAsync(card, ItemStatus.InTreatment, TreatmentSubStep.StainRemoval, "Reprise qualité"))">Reprise</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => OpenReadyModal(card))">@L.T("Production.ReadyBtn")</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => AdvanceAsync(card, ItemStatus.InTreatment, TreatmentSubStep.StainRemoval, "Reprise qualité"))">@L.T("Production.ReworkBtn")</MudButton>
                                     }
                                     else if (card.Status == ItemStatus.Ready)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Href="@($"/orders/{card.OrderId}")">Retrait / Détail</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Href="@($"/orders/{card.OrderId}")">@L.T("Production.PickupDetail")</MudButton>
                                     }
                                 </div>
                             </MudPaper>
@@ -107,9 +107,9 @@ else
 }
 
 <MudDialog @bind-Visible="_showReadyModal" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Rangement & Mise « Prêt »</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Production.ReadyModalTitle")</MudText></TitleContent>
     <DialogContent>
-        <MudSelect T="Guid?" @bind-Value="_selectedLocationId" Label="Emplacement (Allée-Rack-Cintre)" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true">
+        <MudSelect T="Guid?" @bind-Value="_selectedLocationId" Label="@L.T("Production.LocationLabel")" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true">
             @foreach (var loc in _freeLocations)
             {
                 <MudSelectItem T="Guid?" Value="loc.Id">@loc.Code</MudSelectItem>
@@ -118,20 +118,20 @@ else
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _showReadyModal = false)">@L.T("Common.Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmReadyAsync">Valider Prêt</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmReadyAsync">@L.T("Production.ConfirmReady")</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     private sealed record KanbanCol(ItemStatus Status, string Label, Color Color);
 
-    private readonly KanbanCol[] _columns =
+    private KanbanCol[] Columns =>
     [
-        new(ItemStatus.Received, "1. Reçu", Color.Info),
-        new(ItemStatus.Sorted, "2. Trié", Color.Secondary),
-        new(ItemStatus.InTreatment, "3. En traitement", Color.Primary),
-        new(ItemStatus.QualityCheck, "4. Contrôle qualité", Color.Warning),
-        new(ItemStatus.Ready, "5. Prêt (Rack)", Color.Success)
+        new(ItemStatus.Received, L.T("Production.ColReceived"), Color.Info),
+        new(ItemStatus.Sorted, L.T("Production.ColSorted"), Color.Secondary),
+        new(ItemStatus.InTreatment, L.T("Production.ColInTreatment"), Color.Primary),
+        new(ItemStatus.QualityCheck, L.T("Production.ColQuality"), Color.Warning),
+        new(ItemStatus.Ready, L.T("Production.ColReady"), Color.Success)
     ];
 
     private List<ProductionItemCardDto> _items = [];
@@ -146,6 +146,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (!Session.IsAuthenticated) return;
 
         var cat = await Api.GetCatalogOptionsAsync();
@@ -178,10 +179,7 @@ else
             Snackbar.Add($"QR {qrCode} : {res.Data.PreviousStatus} → {res.Data.CurrentStatus}", Severity.Success);
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "QR introuvable", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task AdvanceAsync(ProductionItemCardDto card, ItemStatus target, TreatmentSubStep subStep = TreatmentSubStep.None, string? notes = null)
@@ -192,10 +190,7 @@ else
             Snackbar.Add($"{card.GarmentName} → {target}", Severity.Success);
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur transition", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task OpenReadyModal(ProductionItemCardDto card)
@@ -214,17 +209,19 @@ else
             ItemStatus.Ready, TreatmentSubStep.None, "Contrôle qualité OK", _selectedLocationId, _readyTargetCard.RowVersion));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Article prêt et rangé !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Article prêt et rangé !" : "Item ready and shelved!", Severity.Success);
             _showReadyModal = false;
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private void HandleSignalRRefresh() => InvokeAsync(LoadAsync);
+    private void HandleLang() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => SignalR.OnProductionChanged -= HandleSignalRRefresh;
+    public void Dispose()
+    {
+        SignalR.OnProductionChanged -= HandleSignalRRefresh;
+        L.OnChange -= HandleLang;
+    }
 }

@@ -1,4 +1,5 @@
 @page "/orders/new"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -7,26 +8,26 @@
 
 <PageTitle>NyangoPress — @L.T("Orders.WizardTitle")</PageTitle>
 
-<NpPageHeader Title="@L.T("Orders.WizardTitle")" Subtitle="@(L.IsFrench ? "Dépôt rapide, inspection photo, prix calculé côté serveur et étiquettes QR" : "Fast intake, photo inspection, server pricing and QR labels")" Icon="@Icons.Material.Filled.PointOfSale" />
+<NpPageHeader Title="@L.T("Orders.WizardTitle")" Subtitle="@L.T("Orders.WizardSubtitle")" Icon="@Icons.Material.Filled.PointOfSale" />
 
 @if (!Session.IsAuthenticated)
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
-        Connectez-vous en tant que Caissier (<a href="/login" style="color:#fff;text-decoration:underline;">Connexion rapide</a>) pour enregistrer un dépôt.
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
     </MudAlert>
 }
 else if (_createdOrder is not null)
 {
-    <NpCard Title="@($"Commande créée : {_createdOrder.TicketNumber}")" Icon="@Icons.Material.Filled.CheckCircle">
+    <NpCard Title="@($"{(L.IsFrench ? "Commande créée" : "Order created")} : {_createdOrder.TicketNumber}")" Icon="@Icons.Material.Filled.CheckCircle">
         <MudAlert Severity="Severity.Success" Class="mb-4">
-            Dépôt enregistré ! Code de suivi client : <b>@_createdOrder.TrackingCode</b> · Total : <b>@_createdOrder.TotalFcfa.ToString("N0") FCFA</b>
+            @(L.IsFrench ? "Dépôt enregistré ! Code de suivi client" : "Order recorded! Customer tracking code") : <b>@_createdOrder.TrackingCode</b> · Total : <b>@_createdOrder.TotalFcfa.ToString("N0") @L.T("Common.Fcfa")</b>
         </MudAlert>
         <div class="d-flex flex-wrap gap-2">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"/orders/{_createdOrder.Id}")" StartIcon="@Icons.Material.Filled.QrCode2">
-                Voir Ticket & Étiquettes QR
+                @L.T("Orders.ViewTicketQr")
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ResetWizard" StartIcon="@Icons.Material.Filled.Add">
-                Nouvelle commande
+                @L.T("Orders.New")
             </MudButton>
         </div>
     </NpCard>
@@ -52,10 +53,10 @@ else
             <MudText Typo="Typo.h6" Class="mb-3">@L.T("Orders.Step1")</MudText>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <MudTextField T="string" Value="_customerSearch" ValueChanged="SearchCustomersAsync" DebounceInterval="200" Immediate="true"
-                              Placeholder="Rechercher client par nom ou téléphone..." Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Placeholder="@L.T("Customers.SearchPlaceholder")" Variant="Variant.Outlined" Margin="Margin.Dense"
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="flex:1;min-width:240px;" />
                 <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="@(() => _quickCreateOpen = !_quickCreateOpen)">
-                    Nouveau client rapide
+                    @L.T("Orders.QuickCustomer")
                 </MudButton>
             </div>
 
@@ -63,10 +64,10 @@ else
             {
                 <MudPaper Elevation="0" Class="pa-3 mb-3 rounded-lg" Style="background:rgba(25,181,198,0.08);border:1px solid rgba(25,181,198,0.3);">
                     <MudGrid Spacing="2">
-                        <MudItem xs="12" sm="4"><MudTextField @bind-Value="_qcName" Label="Nom complet" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-                        <MudItem xs="12" sm="4"><MudTextField @bind-Value="_qcPhone" Label="Téléphone" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="12" sm="4"><MudTextField @bind-Value="_qcName" Label="@L.T("Customers.FullName")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                        <MudItem xs="12" sm="4"><MudTextField @bind-Value="_qcPhone" Label="@L.T("Customers.Phone")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                         <MudItem xs="12" sm="4" Class="d-flex align-center">
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="QuickCreateCustomerAsync">Créer & Sélectionner</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="QuickCreateCustomerAsync">@L.T("Orders.CreateAndSelect")</MudButton>
                         </MudItem>
                     </MudGrid>
                 </MudPaper>
@@ -78,7 +79,7 @@ else
                     var selected = _selectedCustomerId == c.Id;
                     <MudItem xs="12" sm="6" md="4">
                         <MudPaper Elevation="@(selected ? 3 : 0)" Class="pa-3 rounded-xl cursor-pointer"
-                                  Style="@($"border:2px solid {(selected ? "#0B3C5D" : "var(--mud-palette-lines-default)")};")"
+                                  Style="@($"border:2px solid {(selected ? "var(--mud-palette-primary)" : "var(--mud-palette-lines-default)")};")"
                                   @onclick="@(() => SelectCustomer(c))">
                             <div class="d-flex justify-space-between align-center">
                                 <b>@c.FullName</b>
@@ -92,7 +93,7 @@ else
 
             <div class="d-flex justify-end mt-4">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_selectedCustomerId == Guid.Empty)" OnClick="@(() => _step = 2)" EndIcon="@Icons.Material.Filled.ArrowForward">
-                    Continuer
+                    @L.T("Common.Next")
                 </MudButton>
             </div>
         }
@@ -101,7 +102,7 @@ else
             <MudText Typo="Typo.h6" Class="mb-3">@L.T("Orders.Step2")</MudText>
             <MudGrid Spacing="2" Class="mb-3">
                 <MudItem xs="12" sm="4">
-                    <MudSelect T="string" @bind-Value="_draftGarment" Label="Type de vêtement" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelect T="string" @bind-Value="_draftGarment" Label="@L.T("Orders.GarmentType")" Variant="Variant.Outlined" Margin="Margin.Dense">
                         @foreach (var g in _garments)
                         {
                             <MudSelectItem Value="g.Code">@(L.IsFrench ? g.NameFr : g.NameEn)</MudSelectItem>
@@ -109,7 +110,7 @@ else
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" sm="4">
-                    <MudSelect T="string" @bind-Value="_draftService" Label="Service" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelect T="string" @bind-Value="_draftService" Label="@L.T("Orders.ServiceType")" Variant="Variant.Outlined" Margin="Margin.Dense">
                         @foreach (var s in _services)
                         {
                             <MudSelectItem Value="s.Code">@(L.IsFrench ? s.NameFr : s.NameEn)</MudSelectItem>
@@ -117,28 +118,29 @@ else
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="6" sm="2">
-                    <MudTextField @bind-Value="_draftColor" Label="Couleur" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField @bind-Value="_draftColor" Label="@L.T("Orders.Color")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudItem>
                 <MudItem xs="6" sm="2">
-                    <MudTextField @bind-Value="_draftBrand" Label="Marque" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField @bind-Value="_draftBrand" Label="@L.T("Orders.Brand")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
                     <div class="d-flex flex-wrap gap-1 align-center">
-                        @foreach (var defect in _predefinedDefects)
+                        @foreach (var d in PredefinedDefects)
                         {
-                            var active = _draftDefects.Contains(defect);
+                            var label = L.IsFrench ? d.Fr : d.En;
+                            var active = _draftDefects.Contains(label);
                             <MudChip T="string" Size="Size.Small" Color="@(active ? Color.Warning : Color.Default)"
                                      Variant="@(active ? Variant.Filled : Variant.Outlined)"
-                                     OnClick="@(() => ToggleDefect(defect))">@defect</MudChip>
+                                     OnClick="@(() => ToggleDefect(label))">@label</MudChip>
                         }
                     </div>
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudTextField @bind-Value="_draftDefectNotes" Label="Notes d'inspection" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField @bind-Value="_draftDefectNotes" Label="@L.T("Orders.InspectionNotes")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudItem>
                 <MudItem xs="12" Class="d-flex flex-wrap gap-4 align-center">
-                    <MudCheckBox @bind-Value="_draftItemExpress" Label="Express (+50%)" Color="Color.Warning" />
-                    <MudCheckBox @bind-Value="_draftItemBulky" Label="Volumineux (+35%)" Color="Color.Info" />
+                    <MudCheckBox @bind-Value="_draftItemExpress" Label="@($"{L.T("Common.Express")} (+50%)")" Color="Color.Warning" />
+                    <MudCheckBox @bind-Value="_draftItemBulky" Label="@($"{L.T("Common.Bulky")} (+35%)")" Color="Color.Info" />
                 </MudItem>
                 <MudItem xs="12">
                     <NpPhotoCapture @bind-Photos="_draftPhotos" />
@@ -153,30 +155,32 @@ else
             @if (_items.Count > 0)
             {
                 <MudDivider Class="my-3" />
-                <MudText Typo="Typo.subtitle1" Style="font-weight:700;" Class="mb-2">Articles ajoutés (@_items.Count)</MudText>
+                <MudText Typo="Typo.subtitle1" Style="font-weight:700;" Class="mb-2">@L.T("Orders.AddedItems") (@_items.Count)</MudText>
                 <MudStack Spacing="2">
                     @for (var i = 0; i < _items.Count; i++)
                     {
                         var idx = i;
                         var it = _items[idx];
+                        var gOpt = _garments.FirstOrDefault(g => g.Code == it.GarmentCode);
+                        var sOpt = _services.FirstOrDefault(s => s.Code == it.ServiceCode);
                         <MudPaper Elevation="0" Class="pa-3 rounded-lg d-flex justify-space-between align-center" Style="border:1px solid var(--mud-palette-lines-default);">
                             <div>
-                                <b>@_garments.FirstOrDefault(g => g.Code == it.GarmentCode)?.NameFr</b> · @_services.FirstOrDefault(s => s.Code == it.ServiceCode)?.NameFr
-                                @if (it.IsExpress) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Express</MudChip> }
-                                @if (it.IsBulky) { <MudChip T="string" Size="Size.Small" Color="Color.Info">Volumineux</MudChip> }
+                                <b>@(L.IsFrench ? gOpt?.NameFr : gOpt?.NameEn)</b> · @(L.IsFrench ? sOpt?.NameFr : sOpt?.NameEn)
+                                @if (it.IsExpress) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">@L.T("Common.Express")</MudChip> }
+                                @if (it.IsBulky) { <MudChip T="string" Size="Size.Small" Color="Color.Info">@L.T("Common.Bulky")</MudChip> }
                                 <MudText Typo="Typo.caption" Color="Color.Secondary">
                                     @it.Color @it.Brand @(it.PhotoDataUrls?.Count ?? 0) photo(s) · @it.DefectNotes
                                 </MudText>
                             </div>
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveDraftItemAsync(idx))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveDraftItemAsync(idx))" aria-label="@L.T("Common.Delete")" />
                         </MudPaper>
                     }
                 </MudStack>
             }
 
             <div class="d-flex justify-space-between mt-4">
-                <MudButton Variant="Variant.Text" OnClick="@(() => _step = 1)">Précédent</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_items.Count == 0)" OnClick="GoToStep3Async">Continuer</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _step = 1)">@L.T("Common.Previous")</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_items.Count == 0)" OnClick="GoToStep3Async">@L.T("Common.Next")</MudButton>
             </div>
         }
         else if (_step == 3)
@@ -184,36 +188,36 @@ else
             <MudText Typo="Typo.h6" Class="mb-3">@L.T("Orders.Step3")</MudText>
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="6">
-                    <MudSelect T="DeliveryOption" Value="_deliveryOption" ValueChanged="OnDeliveryOptionChanged" Label="Mode de remise" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        <MudSelectItem Value="DeliveryOption.StorePickup">Retrait au pressing (0 FCFA)</MudSelectItem>
-                        <MudSelectItem Value="DeliveryOption.HomeDelivery">Livraison à domicile</MudSelectItem>
-                        <MudSelectItem Value="DeliveryOption.CollectAndDeliver">Collecte + Livraison</MudSelectItem>
+                    <MudSelect T="DeliveryOption" Value="_deliveryOption" ValueChanged="OnDeliveryOptionChanged" Label="@L.T("Orders.DeliveryMode")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelectItem Value="DeliveryOption.StorePickup">@L.T("Orders.StorePickup")</MudSelectItem>
+                        <MudSelectItem Value="DeliveryOption.HomeDelivery">@L.T("Orders.HomeDelivery")</MudSelectItem>
+                        <MudSelectItem Value="DeliveryOption.CollectAndDeliver">@L.T("Orders.CollectAndDeliver")</MudSelectItem>
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" sm="6" Class="d-flex align-center">
-                    <MudCheckBox T="bool" Value="_orderExpress" ValueChanged="OnOrderExpressChanged" Label="Commande Express prioritaire" Color="Color.Warning" />
+                    <MudCheckBox T="bool" Value="_orderExpress" ValueChanged="OnOrderExpressChanged" Label="@L.T("Orders.PriorityExpress")" Color="Color.Warning" />
                 </MudItem>
 
                 @if (_deliveryOption != DeliveryOption.StorePickup)
                 {
                     <MudItem xs="12" sm="6">
-                        <MudSelect T="Guid?" Value="_deliveryZoneId" ValueChanged="OnZoneChanged" Label="Zone de livraison" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelect T="Guid?" Value="_deliveryZoneId" ValueChanged="OnZoneChanged" Label="@L.T("Orders.DeliveryZone")" Variant="Variant.Outlined" Margin="Margin.Dense">
                             @foreach (var z in _zones)
                             {
-                                <MudSelectItem T="Guid?" Value="z.Id">@z.Name (@z.FeeFcfa.ToString("N0") FCFA)</MudSelectItem>
+                                <MudSelectItem T="Guid?" Value="z.Id">@z.Name (@z.FeeFcfa.ToString("N0") @L.T("Common.Fcfa"))</MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_deliveryAddress" Label="Adresse complète de livraison" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        <MudTextField @bind-Value="_deliveryAddress" Label="@L.T("Orders.DeliveryAddress")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                     </MudItem>
                 }
 
                 <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_promoCode" Label="Code promo (ex: NYANGO10)" Variant="Variant.Outlined" Margin="Margin.Dense" OnBlur="RefreshPreviewAsync" />
+                    <MudTextField @bind-Value="_promoCode" Label="@L.T("Orders.PromoCode")" Variant="Variant.Outlined" Margin="Margin.Dense" OnBlur="RefreshPreviewAsync" />
                 </MudItem>
                 <MudItem xs="12" sm="4">
-                    <MudNumericField T="decimal" @bind-Value="_initialDeposit" Label="Acompte versé (FCFA)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudNumericField T="decimal" @bind-Value="_initialDeposit" Label="@L.T("Orders.Deposit")" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 </MudItem>
                 <MudItem xs="12" sm="4" Class="d-flex align-center">
                     <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Schedule" OnClick="EstimateDateAsync">
@@ -225,16 +229,17 @@ else
                 {
                     <MudItem xs="12">
                         <MudAlert Severity="Severity.Info" Dense="true">
-                            Date estimée : <b>@_estimate.EstimatedReadyAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</b>
-                            (Charge actuelle atelier : @_estimate.ActiveWorkshopLoadItems articles · Délai @_estimate.EstimatedTurnaroundHours h)
+                            @(L.IsFrench ? "Date estimée" : "Estimated ready date") : <b>@_estimate.EstimatedReadyAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</b>
+                            (@(L.IsFrench ? $"Charge actuelle atelier : {_estimate.ActiveWorkshopLoadItems} articles · Délai {_estimate.EstimatedTurnaroundHours} h"
+                                : $"Current workshop load: {_estimate.ActiveWorkshopLoadItems} items · Lead time {_estimate.EstimatedTurnaroundHours} h"))
                         </MudAlert>
                     </MudItem>
                 }
             </MudGrid>
 
             <div class="d-flex justify-space-between mt-4">
-                <MudButton Variant="Variant.Text" OnClick="@(() => _step = 2)">Précédent</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GoToStep4Async">Voir Résumé</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _step = 2)">@L.T("Common.Previous")</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GoToStep4Async">@L.T("Orders.SeeSummary")</MudButton>
             </div>
         }
         else
@@ -244,11 +249,11 @@ else
             {
                 <MudTable Items="_preview.Lines" Dense="true" Class="mb-3">
                     <HeaderContent>
-                        <MudTh>Article</MudTh>
-                        <MudTh>Service</MudTh>
+                        <MudTh>@(L.IsFrench ? "Article" : "Item")</MudTh>
+                        <MudTh>@L.T("Orders.ServiceType")</MudTh>
                         <MudTh>Base</MudTh>
-                        <MudTh>Maj.</MudTh>
-                        <MudTh>Remise</MudTh>
+                        <MudTh>@(L.IsFrench ? "Maj." : "Surcharge")</MudTh>
+                        <MudTh>@(L.IsFrench ? "Remise" : "Discount")</MudTh>
                         <MudTh>Net</MudTh>
                     </HeaderContent>
                     <RowTemplate>
@@ -257,25 +262,25 @@ else
                         <MudTd>@context.BasePriceFcfa.ToString("N0")</MudTd>
                         <MudTd>@context.SurchargeFcfa.ToString("N0")</MudTd>
                         <MudTd>-@context.DiscountFcfa.ToString("N0")</MudTd>
-                        <MudTd><b>@context.FinalPriceFcfa.ToString("N0") FCFA</b></MudTd>
+                        <MudTd><b>@context.FinalPriceFcfa.ToString("N0") @L.T("Common.Fcfa")</b></MudTd>
                     </RowTemplate>
                 </MudTable>
 
-                <MudPaper Elevation="0" Class="pa-4 rounded-xl mb-3" Style="background:rgba(11,60,93,0.06);">
-                    <div class="d-flex justify-space-between"><span>Sous-total articles</span><b>@_preview.SubtotalFcfa.ToString("N0") FCFA</b></div>
-                    <div class="d-flex justify-space-between"><span>Frais livraison</span><b>@_preview.DeliveryFeeFcfa.ToString("N0") FCFA</b></div>
-                    <div class="d-flex justify-space-between"><span>Remises</span><b>-@_preview.DiscountFcfa.ToString("N0") FCFA</b></div>
+                <MudPaper Elevation="0" Class="pa-4 rounded-xl mb-3" Style="border:1px solid var(--mud-palette-lines-default);background:rgba(25,181,198,0.06);">
+                    <div class="d-flex justify-space-between"><span>@L.T("Orders.Subtotal")</span><b>@_preview.SubtotalFcfa.ToString("N0") @L.T("Common.Fcfa")</b></div>
+                    <div class="d-flex justify-space-between"><span>@L.T("Orders.DeliveryFee")</span><b>@_preview.DeliveryFeeFcfa.ToString("N0") @L.T("Common.Fcfa")</b></div>
+                    <div class="d-flex justify-space-between"><span>@L.T("Orders.Discounts")</span><b>-@_preview.DiscountFcfa.ToString("N0") @L.T("Common.Fcfa")</b></div>
                     <MudDivider Class="my-2" />
-                    <div class="d-flex justify-space-between"><MudText Typo="Typo.h6">TOTAL À PAYER</MudText><MudText Typo="Typo.h6" Color="Color.Primary">@_preview.TotalFcfa.ToString("N0") FCFA</MudText></div>
-                    <div class="d-flex justify-space-between mt-1"><span>Acompte</span><span>@_initialDeposit.ToString("N0") FCFA</span></div>
-                    <div class="d-flex justify-space-between"><span>Reste à payer</span><b>@Math.Max(0m, _preview.TotalFcfa - _initialDeposit).ToString("N0") FCFA</b></div>
+                    <div class="d-flex justify-space-between"><MudText Typo="Typo.h6">@L.T("Orders.TotalDue")</MudText><MudText Typo="Typo.h6" Color="Color.Primary">@_preview.TotalFcfa.ToString("N0") @L.T("Common.Fcfa")</MudText></div>
+                    <div class="d-flex justify-space-between mt-1"><span>@(L.IsFrench ? "Acompte" : "Deposit")</span><span>@_initialDeposit.ToString("N0") @L.T("Common.Fcfa")</span></div>
+                    <div class="d-flex justify-space-between"><span>@L.T("Orders.Remaining")</span><b>@Math.Max(0m, _preview.TotalFcfa - _initialDeposit).ToString("N0") @L.T("Common.Fcfa")</b></div>
                 </MudPaper>
             }
 
             <MudCheckBox @bind-Value="_acceptTerms" Color="Color.Primary" Label="@L.T("Orders.AcceptTerms")" Class="mb-3" />
 
             <div class="d-flex justify-space-between mt-4">
-                <MudButton Variant="Variant.Text" OnClick="@(() => _step = 3)">Précédent</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _step = 3)">@L.T("Common.Previous")</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Large"
                            Disabled="@(!_acceptTerms || _submitting)"
                            StartIcon="@Icons.Material.Filled.CheckCircle" OnClick="SubmitOrderAsync">
@@ -288,6 +293,16 @@ else
 
 @code {
     [SupplyParameterFromQuery] public Guid? CustomerId { get; set; }
+
+    private static readonly (string Fr, string En)[] PredefinedDefects =
+    [
+        ("Tache graisse", "Grease stain"),
+        ("Tache encre", "Ink stain"),
+        ("Bouton manquant", "Missing button"),
+        ("Déchirure", "Tear / Rip"),
+        ("Décoloration", "Fading / Bleed"),
+        ("Couture fragile", "Loose seam")
+    ];
 
     private int _step = 1;
     private string? _customerSearch;
@@ -310,7 +325,6 @@ else
     private bool _draftItemBulky;
     private List<string> _draftDefects = [];
     private List<string> _draftPhotos = [];
-    private readonly string[] _predefinedDefects = ["Tache graisse", "Tache encre", "Bouton manquant", "Déchirure", "Décoloration", "Couture fragile"];
 
     private List<CreateOrderItemRequest> _items = [];
     private DeliveryOption _deliveryOption = DeliveryOption.StorePickup;
@@ -328,6 +342,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (!Session.IsAuthenticated) return;
 
         var cat = await Api.GetCatalogOptionsAsync();
@@ -359,10 +374,7 @@ else
             _customers = res.Data.Items.ToList();
     }
 
-    private void SelectCustomer(CustomerSummaryDto c)
-    {
-        _selectedCustomerId = c.Id;
-    }
+    private void SelectCustomer(CustomerSummaryDto c) => _selectedCustomerId = c.Id;
 
     private async Task QuickCreateCustomerAsync()
     {
@@ -373,12 +385,9 @@ else
             _selectedCustomerId = res.Data.Id;
             _quickCreateOpen = false;
             await SearchCustomersAsync(_qcPhone);
-            Snackbar.Add("Client créé et sélectionné.", Severity.Success);
+            Snackbar.Add(L.T("Customers.CreatedSuccess"), Severity.Success);
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private void ToggleDefect(string defect)
@@ -468,12 +477,9 @@ else
         if (res.IsSuccess && res.Data is not null)
         {
             _createdOrder = res.Data;
-            Snackbar.Add($"Commande {_createdOrder.TicketNumber} créée !", Severity.Success);
+            Snackbar.Add($"{(L.IsFrench ? "Commande créée" : "Order created")} : {_createdOrder.TicketNumber}", Severity.Success);
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur création commande", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private void ResetWizard()
@@ -485,4 +491,8 @@ else
         _step = 1;
         _initialDeposit = 0m;
     }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

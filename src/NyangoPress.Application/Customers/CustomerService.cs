@@ -1,11 +1,13 @@
 using FluentValidation;
 using NyangoPress.Application.Common;
+using NyangoPress.Application.Common.Events;
 using NyangoPress.Domain.Customers;
 using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Customers;
-using DomainCustomerType = NyangoPress.Domain.Customers.CustomerType;
 using DomainContactChannel = NyangoPress.Domain.Customers.ContactChannel;
+using DomainCustomerType = NyangoPress.Domain.Customers.CustomerType;
 using SharedCustomerType = NyangoPress.Shared.Customers.CustomerType;
+using SharedPagedCustomerSummary = NyangoPress.Shared.Common.PagedResult<NyangoPress.Shared.Customers.CustomerSummaryDto>;
 
 namespace NyangoPress.Application.Customers;
 
@@ -21,14 +23,14 @@ public sealed class CustomerService(
     IValidator<UpsertCompanyContractRequest> contractValidator,
     IValidator<MergeCustomersRequest> mergeValidator) : ICustomerService
 {
-    public Task<PagedResult<CustomerSummaryDto>> SearchAsync(CustomerQueryParams query, CancellationToken ct = default)
+    public Task<SharedPagedCustomerSummary> SearchAsync(CustomerQueryParams query, CancellationToken ct = default)
         => store.SearchAsync(query, ct);
 
     public async Task<Result<CustomerDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var customer = await store.GetByIdAsync(id, includeDetails: true, ct);
         return customer is null
-            ? Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.")
+            ? Dev2Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.")
             : Result.Success(MapToDto(customer));
     }
 
@@ -36,7 +38,7 @@ public sealed class CustomerService(
     {
         var history = await store.GetHistoryAsync(id, ct);
         return history is null
-            ? Result.Failure<CustomerHistoryDto>("Customer.NotFound", "Client introuvable.")
+            ? Dev2Result.Failure<CustomerHistoryDto>("Customer.NotFound", "Client introuvable.")
             : Result.Success(history);
     }
 
@@ -66,7 +68,7 @@ public sealed class CustomerService(
     {
         var validation = await createValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         if (!request.IgnoreDuplicateWarning)
         {
@@ -74,7 +76,7 @@ public sealed class CustomerService(
             var strongDuplicate = duplicates.FirstOrDefault(d => d.ConfidenceScore >= 90);
             if (strongDuplicate is not null)
             {
-                return Result.Failure<CustomerDto>(
+                return Dev2Result.Failure<CustomerDto>(
                     "Customer.DuplicateDetected",
                     $"Doublon potentiel détecté : {strongDuplicate.FullName} ({strongDuplicate.Phone}).");
             }
@@ -120,14 +122,14 @@ public sealed class CustomerService(
     {
         var validation = await updateValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var customer = await store.GetByIdAsync(id, includeDetails: true, ct);
         if (customer is null)
-            return Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.");
+            return Dev2Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.");
 
         if (customer.RowVersion != request.RowVersion)
-            return Result.Failure<CustomerDto>("Customer.ConcurrencyConflict", "Ce client a été modifié par un autre poste.");
+            return Dev2Result.Failure<CustomerDto>("Customer.ConcurrencyConflict", "Ce client a été modifié par un autre poste.");
 
         var before = new { customer.FullName, customer.Phone, customer.Email, customer.CustomerType };
         customer.CustomerType = request.CustomerType.ToDomain();
@@ -149,7 +151,7 @@ public sealed class CustomerService(
     {
         var customer = await store.GetByIdAsync(id, includeDetails: true, ct);
         if (customer is null)
-            return Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.");
+            return Dev2Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.");
 
         var pref = customer.ContactPreference;
         pref.AllowWhatsApp = !request.UnsubscribedAll && request.AllowWhatsApp;
@@ -169,11 +171,11 @@ public sealed class CustomerService(
     {
         var validation = await contractValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var customer = await store.GetByIdAsync(id, includeDetails: true, ct);
         if (customer is null)
-            return Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.");
+            return Dev2Result.Failure<CustomerDto>("Customer.NotFound", "Client introuvable.");
 
         customer.CustomerType = DomainCustomerType.Corporate;
         customer.CompanyContract ??= new CompanyContract
@@ -203,12 +205,12 @@ public sealed class CustomerService(
     {
         var validation = await mergeValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<CustomerDto>("Customer.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var primary = await store.GetByIdAsync(request.PrimaryCustomerId, includeDetails: true, ct);
         var duplicate = await store.GetByIdAsync(request.DuplicateCustomerId, includeDetails: true, ct);
         if (primary is null || duplicate is null)
-            return Result.Failure<CustomerDto>("Customer.NotFound", "Client source ou cible introuvable.");
+            return Dev2Result.Failure<CustomerDto>("Customer.NotFound", "Client source ou cible introuvable.");
 
         await store.ReassignOrdersToCustomerAsync(duplicate.Id, primary.Id, ct);
 
@@ -232,7 +234,7 @@ public sealed class CustomerService(
     {
         var customer = await store.GetByIdAsync(id, includeDetails: true, ct);
         if (customer is null)
-            return Result.Failure("Customer.NotFound", "Client introuvable.");
+            return Dev2Result.Failure("Customer.NotFound", "Client introuvable.");
 
         customer.IsDeleted = true;
         customer.DeletedAt = DateTimeOffset.UtcNow;

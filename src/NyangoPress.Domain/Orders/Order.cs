@@ -4,7 +4,7 @@ using NyangoPress.Domain.Delivery;
 
 namespace NyangoPress.Domain.Orders;
 
-public class Order : BaseEntity
+public class Order : Dev2Entity
 {
     public string TicketNumber { get; set; } = string.Empty;
     public string TrackingCode { get; set; } = string.Empty;

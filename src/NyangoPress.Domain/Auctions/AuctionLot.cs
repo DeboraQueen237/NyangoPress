@@ -3,7 +3,7 @@ using NyangoPress.Domain.Orders;
 
 namespace NyangoPress.Domain.Auctions;
 
-public class AuctionLot : BaseEntity
+public class AuctionLot : Dev2Entity
 {
     public string LotNumber { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;

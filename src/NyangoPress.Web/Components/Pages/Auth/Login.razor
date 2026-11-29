@@ -1,4 +1,5 @@
 @page "/login"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -10,17 +11,17 @@
 <div class="d-flex justify-center align-center py-6">
     <MudPaper Elevation="3" Class="pa-6 rounded-xl" Style="width:100%;max-width:480px;border:1px solid var(--mud-palette-lines-default);">
         <div class="d-flex flex-column align-center mb-5">
-            <img src="/branding/logo-full.svg" alt="NyangoPress" style="max-width:240px;" />
-            <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mt-2">
-                @(L.IsFrench ? "Connexion sécurisée du personnel" : "Secure staff sign-in")
+            <img src="/branding/logo-full.svg" alt="NyangoPress" style="max-width:240px;background:#fff;padding:8px 14px;border-radius:12px;" />
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mt-3">
+                @L.T("Auth.SecureStaff")
             </MudText>
         </div>
 
-        <MudTextField @bind-Value="_identifier" Label="@(L.IsFrench ? "E-mail ou code rôle (CAI, OPE, LIV, MGR, ADM)" : "Email or role code")"
+        <MudTextField @bind-Value="_identifier" Label="@L.T("Auth.IdentifierLabel")"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Person" />
 
-        <MudTextField @bind-Value="_password" Label="@(L.IsFrench ? "Mot de passe (démo : nyango2026)" : "Password (demo: nyango2026)")"
+        <MudTextField @bind-Value="_password" Label="@L.T("Auth.PasswordLabel")"
                       InputType="InputType.Password" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock" />
 
@@ -32,33 +33,33 @@
         <MudDivider Class="my-5" />
 
         <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="mb-3" Align="Align.Center">
-            @(L.IsFrench ? "Accès direct par rôle (Environnement de démonstration)" : "One-click role access (Demo Environment)")
+            @L.T("Auth.OneClickDemo")
         </MudText>
 
         <MudGrid Spacing="2">
             <MudItem xs="6">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" OnClick="@(() => DemoSignInAsync(Roles.Cashier))">
-                    Caissier (CAI)
+                    @L.T("Role.CashierDemo")
                 </MudButton>
             </MudItem>
             <MudItem xs="6">
                 <MudButton Variant="Variant.Outlined" Color="Color.Secondary" FullWidth="true" OnClick="@(() => DemoSignInAsync(Roles.Operator))">
-                    Opérateur (OPE)
+                    @L.T("Role.OperatorDemo")
                 </MudButton>
             </MudItem>
             <MudItem xs="6">
                 <MudButton Variant="Variant.Outlined" Color="Color.Info" FullWidth="true" OnClick="@(() => DemoSignInAsync(Roles.Driver))">
-                    Livreur (LIV)
+                    @L.T("Role.DriverDemo")
                 </MudButton>
             </MudItem>
             <MudItem xs="6">
                 <MudButton Variant="Variant.Outlined" Color="Color.Warning" FullWidth="true" OnClick="@(() => DemoSignInAsync(Roles.Manager))">
-                    Manager (MGR)
+                    @L.T("Role.ManagerDemo")
                 </MudButton>
             </MudItem>
             <MudItem xs="12">
                 <MudButton Variant="Variant.Filled" Color="Color.Dark" FullWidth="true" OnClick="@(() => DemoSignInAsync(Roles.Admin))">
-                    Administrateur (ADM)
+                    @L.T("Role.AdminDemo")
                 </MudButton>
             </MudItem>
         </MudGrid>
@@ -66,9 +67,11 @@
 </div>
 
 @code {
-    private string _identifier = "caissier@nyangopress.cm";
-    private string _password = "nyango2026";
+    private string _identifier = "debora.caisse@nyangopress.cm";
+    private string _password = "NyangoPress@2026";
     private bool _busy;
+
+    protected override void OnInitialized() => L.OnChange += HandleLang;
 
     private async Task SignInAsync()
     {
@@ -77,12 +80,12 @@
         _busy = false;
         if (res.IsSuccess && res.Data is not null)
         {
-            Snackbar.Add($"Bienvenue {res.Data.User.DisplayName}", Severity.Success);
+            Snackbar.Add(L.T("Auth.Welcome", res.Data.User.DisplayName), Severity.Success);
             Nav.NavigateTo(res.Data.User.DefaultRoute);
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Identifiants invalides", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Auth.SignInError"), Severity.Error);
         }
     }
 
@@ -93,12 +96,16 @@
         _busy = false;
         if (res.IsSuccess && res.Data is not null)
         {
-            Snackbar.Add($"Connecté : {res.Data.User.DisplayName} ({res.Data.User.Role})", Severity.Success);
+            Snackbar.Add(L.T("Auth.SignedInAs", res.Data.User.DisplayName, res.Data.User.Role), Severity.Success);
             Nav.NavigateTo(res.Data.User.DefaultRoute);
         }
         else
         {
-            Snackbar.Add(res.Error?.Message ?? "Erreur de connexion", Severity.Error);
+            Snackbar.Add(res.Error?.Message ?? L.T("Auth.SignInError"), Severity.Error);
         }
     }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

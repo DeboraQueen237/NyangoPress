@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Orders;
 
-public class StorageLocation : BaseEntity
+public class StorageLocation : Dev2Entity
 {
     public string Aisle { get; set; } = string.Empty;
     public string Rack { get; set; } = string.Empty;

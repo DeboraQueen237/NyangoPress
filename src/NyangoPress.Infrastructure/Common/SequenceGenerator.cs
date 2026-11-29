@@ -43,11 +43,11 @@ public sealed class SequenceGenerator(AppDbContext db) : ISequenceGenerator
 
     private async Task<long> NextValueAsync(string key, CancellationToken ct)
     {
-        var counter = await db.SequenceCounters.FirstOrDefaultAsync(c => c.Key == key, ct);
+        var counter = await db.Set<SequenceCounter>().FirstOrDefaultAsync(c => c.Key == key, ct);
         if (counter is null)
         {
             counter = new SequenceCounter { Key = key, LastValue = 1 };
-            db.SequenceCounters.Add(counter);
+            db.Set<SequenceCounter>().Add(counter);
         }
         else
         {

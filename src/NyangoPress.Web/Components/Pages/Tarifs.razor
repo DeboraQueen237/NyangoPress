@@ -1,0 +1,35 @@
+@page "/tarifs"
+@layout PublicLayout
+@implements IDisposable
+@inject LanguageService L
+
+<PageTitle>@L.T("Public.Pricing")</PageTitle>
+
+<section class="np-section">
+    <MudText Typo="Typo.h3" GutterBottom="true">@L.T("Public.Pricing")</MudText>
+    <MudPaper Elevation="0" Class="np-stitch pa-4 mt-4">
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>@L.T("Public.ServiceHeader")</th>
+                    <th>@L.T("Public.PriceHeader")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in PublicContent.Services)
+                {
+                    <tr>
+                        <td>@(L.IsFrench ? s.TitleFr : s.TitleEn)</td>
+                        <td>@L.T("Public.ComingSoon")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+</section>
+
+@code {
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
+}

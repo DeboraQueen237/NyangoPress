@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.WebUtilities;
 using NyangoPress.Shared.Auctions;
 using NyangoPress.Shared.Common;
@@ -22,6 +24,28 @@ public sealed record CatalogOptionsResponse(
 
 public sealed class ApiClient(HttpClient http, AuthSessionService session)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private sealed record CoreLoginPayload(string UserNameOrEmail, string Password);
+
+    private sealed record CoreUserSummary(
+        Guid Id,
+        string UserName,
+        string FullName,
+        string? Email,
+        string Role);
+
+    private sealed record CoreAuthResponse(
+        bool RequiresTwoFactor,
+        string? AccessToken,
+        DateTimeOffset? AccessTokenExpiresAt,
+        string? RefreshToken,
+        bool MustChangePassword,
+        CoreUserSummary? User);
+
     private void ApplyAuth()
     {
         if (!string.IsNullOrWhiteSpace(session.AccessToken))
@@ -35,6 +59,8 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
         }
     }
 
+    private static JsonContent ToJson<T>(T value) => JsonContent.Create(value, options: JsonOptions);
+
     private async Task<ApiCallResult<T>> SendAsync<T>(HttpRequestMessage req, CancellationToken ct = default)
     {
         ApplyAuth();
@@ -46,14 +72,33 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
                 if (typeof(T) == typeof(bool) && response.Content.Headers.ContentLength == 0)
                     return ApiCallResult<T>.Ok((T)(object)true);
 
-                var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
+                var data = await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
                 return ApiCallResult<T>.Ok(data);
             }
 
             ApiError? apiError = null;
             try
             {
-                apiError = await response.Content.ReadFromJsonAsync<ApiError>(cancellationToken: ct);
+                var raw = await response.Content.ReadAsStringAsync(ct);
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    using var doc = JsonDocument.Parse(raw);
+                    var root = doc.RootElement;
+                    var code = root.TryGetProperty("code", out var cProp) && cProp.ValueKind == JsonValueKind.String
+                        ? cProp.GetString()
+                        : null;
+                    var msg = root.TryGetProperty("message", out var mProp) && mProp.ValueKind == JsonValueKind.String
+                        ? mProp.GetString()
+                        : root.TryGetProperty("title", out var tProp) && tProp.ValueKind == JsonValueKind.String
+                            ? tProp.GetString()
+                            : root.TryGetProperty("detail", out var dProp) && dProp.ValueKind == JsonValueKind.String
+                                ? dProp.GetString()
+                                : null;
+                    if (!string.IsNullOrWhiteSpace(msg))
+                    {
+                        apiError = new ApiError(code ?? $"HTTP.{(int)response.StatusCode}", msg);
+                    }
+                }
             }
             catch
             {
@@ -81,7 +126,7 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
     {
         var req = new HttpRequestMessage(HttpMethod.Post, "/api/auth/demo-login")
         {
-            Content = JsonContent.Create(new DemoLoginRequest(roleCode, displayName))
+            Content = ToJson(new DemoLoginRequest(roleCode, displayName))
         };
         var res = await SendAsync<AuthResponse>(req);
         if (res.IsSuccess && res.Data is not null) session.SetSession(res.Data);
@@ -92,11 +137,36 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
     {
         var req = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new LoginRequest(identifier, password))
+            Content = ToJson(new CoreLoginPayload(identifier, password))
         };
-        var res = await SendAsync<AuthResponse>(req);
-        if (res.IsSuccess && res.Data is not null) session.SetSession(res.Data);
-        return res;
+        var res = await SendAsync<CoreAuthResponse>(req);
+        if (!res.IsSuccess || res.Data is null || string.IsNullOrWhiteSpace(res.Data.AccessToken) || res.Data.User is null)
+        {
+            return ApiCallResult<AuthResponse>.Fail(res.Error ?? new ApiError("Auth.Failed", "Identifiants invalides."));
+        }
+
+        var defaultRoute = res.Data.User.Role switch
+        {
+            Roles.Operator => "/production",
+            Roles.Driver => "/driver",
+            Roles.Customer => "/suivi",
+            Roles.Cashier => "/orders/new",
+            _ => "/dashboard"
+        };
+
+        var mapped = new AuthResponse(
+            res.Data.AccessToken,
+            res.Data.AccessTokenExpiresAt ?? DateTimeOffset.UtcNow.AddMinutes(15),
+            new UserInfoDto(
+                res.Data.User.Id,
+                res.Data.User.FullName,
+                res.Data.User.Email ?? string.Empty,
+                res.Data.User.Role,
+                Guid.Empty,
+                defaultRoute));
+
+        session.SetSession(mapped);
+        return ApiCallResult<AuthResponse>.Ok(mapped);
     }
 
     // Customers
@@ -132,19 +202,19 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
     }
 
     public Task<ApiCallResult<CustomerDto>> CreateCustomerAsync(CreateCustomerRequest request)
-        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Post, "/api/customers") { Content = JsonContent.Create(request) });
+        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Post, "/api/customers") { Content = ToJson(request) });
 
     public Task<ApiCallResult<CustomerDto>> UpdateCustomerAsync(Guid id, UpdateCustomerRequest request)
-        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{id}") { Content = JsonContent.Create(request) });
+        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{id}") { Content = ToJson(request) });
 
     public Task<ApiCallResult<CustomerDto>> UpdateCustomerPreferencesAsync(Guid id, UpdateContactPreferenceRequest request)
-        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{id}/preferences") { Content = JsonContent.Create(request) });
+        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{id}/preferences") { Content = ToJson(request) });
 
     public Task<ApiCallResult<CustomerDto>> UpsertCompanyContractAsync(Guid id, UpsertCompanyContractRequest request)
-        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{id}/contract") { Content = JsonContent.Create(request) });
+        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{id}/contract") { Content = ToJson(request) });
 
     public Task<ApiCallResult<CustomerDto>> MergeCustomersAsync(MergeCustomersRequest request)
-        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Post, "/api/customers/merge") { Content = JsonContent.Create(request) });
+        => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Post, "/api/customers/merge") { Content = ToJson(request) });
 
     public async Task<byte[]?> DownloadBytesAsync(string url)
     {
@@ -183,25 +253,25 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
         => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Get, $"/api/orders/{id}"));
 
     public Task<ApiCallResult<OrderPricePreviewDto>> PreviewOrderPriceAsync(OrderPricePreviewRequest request)
-        => SendAsync<OrderPricePreviewDto>(new HttpRequestMessage(HttpMethod.Post, "/api/orders/preview-price") { Content = JsonContent.Create(request) });
+        => SendAsync<OrderPricePreviewDto>(new HttpRequestMessage(HttpMethod.Post, "/api/orders/preview-price") { Content = ToJson(request) });
 
     public Task<ApiCallResult<EstimatePickupDateResponse>> EstimatePickupDateAsync(EstimatePickupDateRequest request)
-        => SendAsync<EstimatePickupDateResponse>(new HttpRequestMessage(HttpMethod.Post, "/api/orders/estimate-pickup-date") { Content = JsonContent.Create(request) });
+        => SendAsync<EstimatePickupDateResponse>(new HttpRequestMessage(HttpMethod.Post, "/api/orders/estimate-pickup-date") { Content = ToJson(request) });
 
     public Task<ApiCallResult<OrderDto>> CreateOrderAsync(CreateOrderRequest request)
-        => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Post, "/api/orders") { Content = JsonContent.Create(request) });
+        => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Post, "/api/orders") { Content = ToJson(request) });
 
     public Task<ApiCallResult<OrderDto>> PickupOrderAsync(Guid orderId, PickupOrderRequest request)
-        => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/pickup") { Content = JsonContent.Create(request) });
+        => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/pickup") { Content = ToJson(request) });
 
     public Task<ApiCallResult<OrderDto>> CancelOrderAsync(Guid orderId, CancelOrderRequest request)
-        => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/cancel") { Content = JsonContent.Create(request) });
+        => SendAsync<OrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/cancel") { Content = ToJson(request) });
 
     public Task<ApiCallResult<ClaimDto>> OpenClaimAsync(Guid orderId, CreateClaimRequest request)
-        => SendAsync<ClaimDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/claims") { Content = JsonContent.Create(request) });
+        => SendAsync<ClaimDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/orders/{orderId}/claims") { Content = ToJson(request) });
 
     public Task<ApiCallResult<ClaimDto>> ResolveClaimAsync(Guid claimId, ResolveClaimRequest request)
-        => SendAsync<ClaimDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/orders/claims/{claimId}/resolve") { Content = JsonContent.Create(request) });
+        => SendAsync<ClaimDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/orders/claims/{claimId}/resolve") { Content = ToJson(request) });
 
     public Task<ApiCallResult<IReadOnlyList<ProductionItemCardDto>>> GetProductionQueueAsync(ItemStatus? status = null, string? serviceCode = null)
     {
@@ -214,10 +284,10 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
     }
 
     public Task<ApiCallResult<OrderItemDto>> AdvanceItemStatusAsync(Guid itemId, AdvanceItemStatusRequest request)
-        => SendAsync<OrderItemDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/production/items/{itemId}/status") { Content = JsonContent.Create(request) });
+        => SendAsync<OrderItemDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/production/items/{itemId}/status") { Content = ToJson(request) });
 
     public Task<ApiCallResult<QrScanResultDto>> ScanQrAsync(QrScanRequest request)
-        => SendAsync<QrScanResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/production/scan") { Content = JsonContent.Create(request) });
+        => SendAsync<QrScanResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/production/scan") { Content = ToJson(request) });
 
     public Task<ApiCallResult<IReadOnlyList<StorageLocationDto>>> GetStorageLocationsAsync(bool? occupiedOnly = null, string? search = null)
     {
@@ -230,21 +300,22 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
     }
 
     public Task<ApiCallResult<StorageLocationDto>> CreateStorageLocationAsync(CreateStorageLocationRequest request)
-        => SendAsync<StorageLocationDto>(new HttpRequestMessage(HttpMethod.Post, "/api/storage/locations") { Content = JsonContent.Create(request) });
+        => SendAsync<StorageLocationDto>(new HttpRequestMessage(HttpMethod.Post, "/api/storage/locations") { Content = ToJson(request) });
 
     // Delivery & Public Portal
     public Task<ApiCallResult<IReadOnlyList<DeliveryZoneDto>>> GetDeliveryZonesAsync(bool activeOnly = false)
         => SendAsync<IReadOnlyList<DeliveryZoneDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/delivery/zones?activeOnly={activeOnly}"));
 
     public Task<ApiCallResult<DeliveryZoneDto>> CreateDeliveryZoneAsync(UpsertDeliveryZoneRequest request)
-        => SendAsync<DeliveryZoneDto>(new HttpRequestMessage(HttpMethod.Post, "/api/delivery/zones") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryZoneDto>(new HttpRequestMessage(HttpMethod.Post, "/api/delivery/zones") { Content = ToJson(request) });
 
     public Task<ApiCallResult<DeliveryZoneDto>> UpdateDeliveryZoneAsync(Guid id, UpsertDeliveryZoneRequest request)
-        => SendAsync<DeliveryZoneDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/delivery/zones/{id}") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryZoneDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/delivery/zones/{id}") { Content = ToJson(request) });
 
     public Task<ApiCallResult<IReadOnlyList<DeliveryOrderDto>>> GetDeliveriesAsync(DeliveryStatus? status = null, Guid? driverId = null)
     {
-        var url = QueryHelpers.AddQueryString("/api/delivery/missions", new Dictionary<string, string?>
+        var path = session.HasAnyRole(Roles.Driver) ? "/api/delivery/driver/missions" : "/api/delivery/missions";
+        var url = QueryHelpers.AddQueryString(path, new Dictionary<string, string?>
         {
             ["status"] = status?.ToString(),
             ["driverId"] = driverId?.ToString()
@@ -253,34 +324,37 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
     }
 
     public Task<ApiCallResult<DeliveryOrderDto>> AssignDeliveryAsync(Guid deliveryId, AssignDeliveryRequest request)
-        => SendAsync<DeliveryOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/missions/{deliveryId}/assign") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/missions/{deliveryId}/assign") { Content = ToJson(request) });
 
     public Task<ApiCallResult<DeliveryOrderDto>> UpdateDeliveryStatusAsync(Guid deliveryId, UpdateDeliveryStatusRequest request)
-        => SendAsync<DeliveryOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/missions/{deliveryId}/status") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/missions/{deliveryId}/status") { Content = ToJson(request) });
 
     public Task<ApiCallResult<DeliveryOrderDto>> CompleteDeliveryAsync(Guid deliveryId, CompleteDeliveryRequest request)
-        => SendAsync<DeliveryOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/missions/{deliveryId}/complete") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/missions/{deliveryId}/complete") { Content = ToJson(request) });
 
     public Task<ApiCallResult<IReadOnlyList<DeliveryTourDto>>> GetDeliveryToursAsync()
-        => SendAsync<IReadOnlyList<DeliveryTourDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/delivery/tours"));
+    {
+        var path = session.HasAnyRole(Roles.Driver) ? "/api/delivery/driver/tours" : "/api/delivery/tours";
+        return SendAsync<IReadOnlyList<DeliveryTourDto>>(new HttpRequestMessage(HttpMethod.Get, path));
+    }
 
     public Task<ApiCallResult<DeliveryTourDto>> CreateTourAsync(CreateTourRequest request)
-        => SendAsync<DeliveryTourDto>(new HttpRequestMessage(HttpMethod.Post, "/api/delivery/tours") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryTourDto>(new HttpRequestMessage(HttpMethod.Post, "/api/delivery/tours") { Content = ToJson(request) });
 
     public Task<ApiCallResult<DeliveryTourDto>> ReorderTourStopsAsync(Guid tourId, ReorderTourStopsRequest request)
-        => SendAsync<DeliveryTourDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/delivery/tours/{tourId}/reorder") { Content = JsonContent.Create(request) });
+        => SendAsync<DeliveryTourDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/delivery/tours/{tourId}/reorder") { Content = ToJson(request) });
 
     public Task<ApiCallResult<DeliveryTourDto>> StartTourAsync(Guid tourId)
         => SendAsync<DeliveryTourDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/tours/{tourId}/start"));
 
     public Task<ApiCallResult<DriverLocationDto>> BroadcastLocationAsync(BroadcastLocationRequest request)
-        => SendAsync<DriverLocationDto>(new HttpRequestMessage(HttpMethod.Post, "/api/delivery/location") { Content = JsonContent.Create(request) });
+        => SendAsync<DriverLocationDto>(new HttpRequestMessage(HttpMethod.Post, "/api/delivery/location") { Content = ToJson(request) });
 
     public Task<ApiCallResult<IReadOnlyList<PickupRequestDto>>> GetPickupRequestsAsync()
         => SendAsync<IReadOnlyList<PickupRequestDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/delivery/pickup-requests"));
 
     public Task<ApiCallResult<PickupRequestDto>> ReviewPickupRequestAsync(Guid id, ReviewPickupRequest request)
-        => SendAsync<PickupRequestDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/pickup-requests/{id}/review") { Content = JsonContent.Create(request) });
+        => SendAsync<PickupRequestDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/delivery/pickup-requests/{id}/review") { Content = ToJson(request) });
 
     public Task<ApiCallResult<PublicOrderTrackingDto>> TrackPublicOrderAsync(string ticketNumber, string code)
         => SendAsync<PublicOrderTrackingDto>(new HttpRequestMessage(HttpMethod.Get, $"/api/public/tracking/{Uri.EscapeDataString(ticketNumber)}?code={Uri.EscapeDataString(code)}"));
@@ -289,27 +363,27 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
         => SendAsync<IReadOnlyList<DeliveryZoneDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/public/zones"));
 
     public Task<ApiCallResult<PublicPickupRequestResultDto>> SubmitPublicPickupRequestAsync(CreatePickupRequest request)
-        => SendAsync<PublicPickupRequestResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/public/pickup-requests") { Content = JsonContent.Create(request) });
+        => SendAsync<PublicPickupRequestResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/public/pickup-requests") { Content = ToJson(request) });
 
     // Auctions
     public Task<ApiCallResult<IReadOnlyList<UnclaimedCandidateDto>>> GetUnclaimedCandidatesAsync()
         => SendAsync<IReadOnlyList<UnclaimedCandidateDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/auctions/unclaimed"));
 
     public Task<ApiCallResult<DetectUnclaimedResultDto>> DetectUnclaimedAsync(DetectUnclaimedRequest request)
-        => SendAsync<DetectUnclaimedResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/auctions/unclaimed/detect") { Content = JsonContent.Create(request) });
+        => SendAsync<DetectUnclaimedResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/auctions/unclaimed/detect") { Content = ToJson(request) });
 
     public Task<ApiCallResult<IReadOnlyList<AuctionLotDto>>> GetAuctionLotsAsync()
         => SendAsync<IReadOnlyList<AuctionLotDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/auctions/lots"));
 
     public Task<ApiCallResult<AuctionLotDto>> CreateAuctionLotAsync(CreateAuctionLotRequest request)
-        => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, "/api/auctions/lots") { Content = JsonContent.Create(request) });
+        => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, "/api/auctions/lots") { Content = ToJson(request) });
 
     public Task<ApiCallResult<AuctionLotDto>> OpenAuctionLotAsync(Guid lotId)
         => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/auctions/lots/{lotId}/open"));
 
     public Task<ApiCallResult<AuctionLotDto>> PlaceBidAsync(Guid lotId, PlaceBidRequest request)
-        => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/auctions/lots/{lotId}/bids") { Content = JsonContent.Create(request) });
+        => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/auctions/lots/{lotId}/bids") { Content = ToJson(request) });
 
     public Task<ApiCallResult<AuctionLotDto>> AwardAuctionLotAsync(Guid lotId, AwardAuctionLotRequest request)
-        => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/auctions/lots/{lotId}/award") { Content = JsonContent.Create(request) });
+        => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/auctions/lots/{lotId}/award") { Content = ToJson(request) });
 }

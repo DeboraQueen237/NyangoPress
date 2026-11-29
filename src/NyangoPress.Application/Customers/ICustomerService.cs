@@ -1,12 +1,12 @@
 using NyangoPress.Application.Common;
-using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Customers;
+using SharedPagedCustomerSummary = NyangoPress.Shared.Common.PagedResult<NyangoPress.Shared.Customers.CustomerSummaryDto>;
 
 namespace NyangoPress.Application.Customers;
 
 public interface ICustomerService
 {
-    Task<PagedResult<CustomerSummaryDto>> SearchAsync(CustomerQueryParams query, CancellationToken ct = default);
+    Task<SharedPagedCustomerSummary> SearchAsync(CustomerQueryParams query, CancellationToken ct = default);
     Task<Result<CustomerDto>> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<Result<CustomerHistoryDto>> GetHistoryAsync(Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<DuplicateMatchDto>> CheckDuplicatesAsync(string fullName, string phone, Guid? excludeId = null, CancellationToken ct = default);

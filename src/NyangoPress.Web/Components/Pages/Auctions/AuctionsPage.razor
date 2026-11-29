@@ -1,4 +1,5 @@
 @page "/auctions"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
@@ -9,7 +10,7 @@
 <NpPageHeader Title="@L.T("Auctions.Title")" Subtitle="@L.T("Auctions.Subtitle")" Icon="@Icons.Material.Filled.Gavel">
     <Actions>
         <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.FindInPage" OnClick="DetectUnclaimedAsync">
-            Détecter articles &gt;60j
+            @L.T("Auctions.DetectBtn")
         </MudButton>
     </Actions>
 </NpPageHeader>
@@ -17,13 +18,13 @@
 @if (!Session.IsAuthenticated || !Session.HasAnyRole(Roles.Admin, Roles.Manager))
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
-        Accès réservé aux rôles Manager (MGR) et Administrateur (ADM).
+        @L.T("Auctions.AdminOnly")
     </MudAlert>
 }
 else
 {
     <MudTabs Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
-        <MudTabPanel Text="@($"Lots aux enchères ({_lots.Count})")" Icon="@Icons.Material.Filled.Gavel">
+        <MudTabPanel Text="@($"{L.T("Auctions.LotsTab")} ({_lots.Count})")" Icon="@Icons.Material.Filled.Gavel">
             <MudGrid Spacing="3">
                 @foreach (var lot in _lots)
                 {
@@ -35,15 +36,15 @@ else
                             <ChildContent>
                                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@lot.Description</MudText>
                                 <div class="d-flex justify-space-between">
-                                    <span>Mise à prix : <b>@lot.StartingPriceFcfa.ToString("N0") FCFA</b></span>
-                                    <span>Offre max : <b style="color:#0E7490;">@lot.CurrentHighestBidFcfa.ToString("N0") FCFA</b></span>
+                                    <span>@L.T("Auctions.StartPrice") : <b>@lot.StartingPriceFcfa.ToString("N0") @L.T("Common.Fcfa")</b></span>
+                                    <span>@L.T("Auctions.HighestBid") : <b style="color:var(--mud-palette-secondary);">@lot.CurrentHighestBidFcfa.ToString("N0") @L.T("Common.Fcfa")</b></span>
                                 </div>
                                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-1">
-                                    Meilleur enchérisseur : @(lot.WinningBidderName ?? "Aucune offre") · Clôture : @lot.ClosesAt.ToLocalTime().ToString("dd/MM/yyyy")
+                                    @(L.IsFrench ? "Meilleur enchérisseur" : "Highest bidder") : @(lot.WinningBidderName ?? (L.IsFrench ? "Aucune offre" : "No bids yet")) · @(L.IsFrench ? "Clôture" : "Closes") : @lot.ClosesAt.ToLocalTime().ToString("dd/MM/yyyy")
                                 </MudText>
 
                                 <MudDivider Class="my-2" />
-                                <MudText Typo="Typo.caption" Style="font-weight:700;">Articles du lot (@lot.Items.Count) :</MudText>
+                                <MudText Typo="Typo.caption" Style="font-weight:700;">@L.T("Orders.Items") (@lot.Items.Count) :</MudText>
                                 @foreach (var it in lot.Items)
                                 {
                                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@it.TicketNumber · @it.GarmentName (@it.QrCode)</MudChip>
@@ -52,12 +53,12 @@ else
                                 <div class="d-flex flex-wrap gap-2 mt-3">
                                     @if (lot.Status == AuctionLotStatus.Draft)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => OpenLotAsync(lot.Id))">Ouvrir enchères</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => OpenLotAsync(lot.Id))">@L.T("Auctions.OpenLot")</MudButton>
                                     }
                                     @if (lot.Status == AuctionLotStatus.Open)
                                     {
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary" OnClick="@(() => OpenBidModal(lot))">Placer une offre</MudButton>
-                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => AwardLotAsync(lot.Id))">Clôturer & Adjuger</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary" OnClick="@(() => OpenBidModal(lot))">@L.T("Auctions.PlaceBid")</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => AwardLotAsync(lot.Id))">@L.T("Auctions.AwardLot")</MudButton>
                                     }
                                 </div>
                             </ChildContent>
@@ -67,21 +68,21 @@ else
             </MudGrid>
         </MudTabPanel>
 
-        <MudTabPanel Text="@($"Articles non réclamés / Éligibles ({_candidates.Count})")" Icon="@Icons.Material.Filled.HourglassBottom">
+        <MudTabPanel Text="@($"{L.T("Auctions.UnclaimedTab")} ({_candidates.Count})")" Icon="@Icons.Material.Filled.HourglassBottom">
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_selectedItemIds.Count == 0)" OnClick="@(() => _showCreateLot = true)">
-                    Créer un lot avec @_selectedItemIds.Count article(s)
+                    @(L.IsFrench ? $"Créer un lot avec {_selectedItemIds.Count} article(s)" : $"Create lot with {_selectedItemIds.Count} item(s)")
                 </MudButton>
             </div>
             <MudTable Items="_candidates" Dense="true" Hover="true">
                 <HeaderContent>
                     <MudTh></MudTh>
-                    <MudTh>Ticket / QR</MudTh>
-                    <MudTh>Client</MudTh>
-                    <MudTh>Article</MudTh>
-                    <MudTh>Jours depuis Prêt</MudTh>
-                    <MudTh>Frais garde</MudTh>
-                    <MudTh>Statut</MudTh>
+                    <MudTh>@L.T("Orders.Ticket") / QR</MudTh>
+                    <MudTh>@(L.IsFrench ? "Client" : "Customer")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Article" : "Item")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Jours depuis Prêt" : "Days since ready")</MudTh>
+                    <MudTh>@(L.IsFrench ? "Frais garde" : "Storage fee")</MudTh>
+                    <MudTh>@L.T("Common.Status")</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd>
@@ -91,8 +92,8 @@ else
                     <MudTd><b>@context.TicketNumber</b><br /><small>@context.QrCode</small></MudTd>
                     <MudTd>@context.CustomerName<br /><small>@context.CustomerPhone</small></MudTd>
                     <MudTd>@context.GarmentName (@context.ServiceName)</MudTd>
-                    <MudTd><b>@context.DaysSinceReady j</b></MudTd>
-                    <MudTd>@context.AccruedStorageFeeFcfa.ToString("N0") FCFA</MudTd>
+                    <MudTd><b>@context.DaysSinceReady @(L.IsFrench ? "j" : "d")</b></MudTd>
+                    <MudTd>@context.AccruedStorageFeeFcfa.ToString("N0") @L.T("Common.Fcfa")</MudTd>
                     <MudTd><NpStatusBadge Status="context.CurrentStatus" /></MudTd>
                 </RowTemplate>
             </MudTable>
@@ -101,33 +102,33 @@ else
 }
 
 <MudDialog @bind-Visible="_showCreateLot" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Créer un lot d'enchères</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Auctions.CreateLotTitle")</MudText></TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudTextField @bind-Value="_lotTitle" Label="Titre du lot" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_lotTitle" Label="@(L.IsFrench ? "Titre du lot" : "Lot title")" Variant="Variant.Outlined" Margin="Margin.Dense" />
             <MudTextField @bind-Value="_lotDesc" Label="Description" Lines="2" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudNumericField T="decimal" @bind-Value="_lotStartPrice" Label="Prix de départ (FCFA)" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudNumericField T="decimal" @bind-Value="_lotMinInc" Label="Palier minimum (FCFA)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="decimal" @bind-Value="_lotStartPrice" Label="@($"{L.T("Auctions.StartPrice")} ({L.T("Common.Fcfa")})")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="decimal" @bind-Value="_lotMinInc" Label="@(L.IsFrench ? "Palier minimum (FCFA)" : "Minimum increment (FCFA)")" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => _showCreateLot = false)">Annuler</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateLotAsync">Créer & Ouvrir</MudButton>
+        <MudButton OnClick="@(() => _showCreateLot = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateLotAsync">@(L.IsFrench ? "Créer & Ouvrir" : "Create & Open")</MudButton>
     </DialogActions>
 </MudDialog>
 
 <MudDialog @bind-Visible="_showBidModal" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Nouvelle offre</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Auctions.NewBidTitle")</MudText></TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudTextField @bind-Value="_bidderName" Label="Nom de l'enchérisseur" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudTextField @bind-Value="_bidderPhone" Label="Téléphone" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudNumericField T="decimal" @bind-Value="_bidAmount" Label="Montant (FCFA)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_bidderName" Label="@L.T("Auctions.BidderName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_bidderPhone" Label="@L.T("Customers.Phone")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="decimal" @bind-Value="_bidAmount" Label="@L.T("Auctions.BidAmount")" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => _showBidModal = false)">Annuler</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="PlaceBidAsync">Valider l'offre</MudButton>
+        <MudButton OnClick="@(() => _showBidModal = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="PlaceBidAsync">@L.T("Common.Validate")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -150,6 +151,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        L.OnChange += HandleLang;
         if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager))
             await LoadAsync();
     }
@@ -167,7 +169,7 @@ else
         var res = await Api.DetectUnclaimedAsync(new DetectUnclaimedRequest(60, 7, 200m, true));
         if (res.IsSuccess && res.Data is not null)
         {
-            Snackbar.Add($"{res.Data.MarkedUnclaimedCount} article(s) basculé(s) en 'Non réclamé'.", Severity.Info);
+            Snackbar.Add(L.IsFrench ? $"{res.Data.MarkedUnclaimedCount} article(s) basculé(s) en 'Non réclamé'." : $"{res.Data.MarkedUnclaimedCount} item(s) marked as unclaimed.", Severity.Info);
             await LoadAsync();
         }
     }
@@ -184,12 +186,12 @@ else
             _lotTitle, _lotDesc, _lotStartPrice, _lotMinInc, DateTimeOffset.UtcNow.AddDays(5), true, _selectedItemIds.ToList()));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Lot d'enchères créé !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Lot d'enchères créé !" : "Auction lot created!", Severity.Success);
             _selectedItemIds.Clear();
             _showCreateLot = false;
             await LoadAsync();
         }
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task OpenLotAsync(Guid lotId)
@@ -210,11 +212,11 @@ else
         var res = await Api.PlaceBidAsync(_bidLotId, new PlaceBidRequest(_bidderName, _bidderPhone, _bidAmount));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Offre enregistrée !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Offre enregistrée !" : "Bid recorded!", Severity.Success);
             _showBidModal = false;
             await LoadAsync();
         }
-        else Snackbar.Add(res.Error?.Message ?? "Offre refusée", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task AwardLotAsync(Guid lotId)
@@ -222,9 +224,13 @@ else
         var res = await Api.AwardAuctionLotAsync(lotId, new AwardAuctionLotRequest("Adjugé par le manager"));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Lot adjugé avec succès !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Lot adjugé avec succès !" : "Lot awarded successfully!", Severity.Success);
             await LoadAsync();
         }
-        else Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

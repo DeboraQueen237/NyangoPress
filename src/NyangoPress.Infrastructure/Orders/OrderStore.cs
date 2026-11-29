@@ -15,7 +15,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
 {
     public Task<Order?> GetByIdAsync(Guid id, bool includeDetails = true, CancellationToken ct = default)
     {
-        IQueryable<Order> q = db.Orders;
+        IQueryable<Order> q = db.Set<Order>();
         if (includeDetails)
         {
             q = q.Include(o => o.Customer)
@@ -29,7 +29,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
 
     public Task<Order?> GetByTicketAsync(string ticketNumber, bool includeDetails = true, CancellationToken ct = default)
     {
-        IQueryable<Order> q = db.Orders;
+        IQueryable<Order> q = db.Set<Order>();
         if (includeDetails)
         {
             q = q.Include(o => o.Customer)
@@ -42,7 +42,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
     }
 
     public Task<OrderItem?> GetItemByIdAsync(Guid itemId, CancellationToken ct = default)
-        => db.OrderItems
+        => db.Set<OrderItem>()
             .Include(i => i.Order).ThenInclude(o => o!.Customer)
             .Include(i => i.Photos)
             .Include(i => i.StatusHistory)
@@ -50,19 +50,19 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
             .FirstOrDefaultAsync(i => i.Id == itemId, ct);
 
     public Task<OrderItem?> GetItemByQrAsync(string qrCode, CancellationToken ct = default)
-        => db.OrderItems
+        => db.Set<OrderItem>()
             .Include(i => i.Order).ThenInclude(o => o!.Customer)
             .Include(i => i.Photos)
             .Include(i => i.StatusHistory)
             .Include(i => i.StorageLocation)
             .FirstOrDefaultAsync(i => i.QrCode == qrCode, ct);
 
-    public async Task<PagedResult<OrderSummaryDto>> SearchAsync(OrderQueryParams query, CancellationToken ct = default)
+    public async Task<NyangoPress.Shared.Common.PagedResult<OrderSummaryDto>> SearchAsync(OrderQueryParams query, CancellationToken ct = default)
     {
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
-        var q = db.Orders
+        var q = db.Set<Order>()
             .AsNoTracking()
             .Include(o => o.Customer)
             .Include(o => o.Items)
@@ -115,7 +115,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
                 o.RowVersion))
             .ToListAsync(ct);
 
-        return new PagedResult<OrderSummaryDto>(items, total, page, pageSize);
+        return new NyangoPress.Shared.Common.PagedResult<OrderSummaryDto>(items, total, page, pageSize);
     }
 
     public async Task<IReadOnlyList<ProductionItemCardDto>> GetProductionQueueAsync(
@@ -123,7 +123,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
         string? serviceCode = null,
         CancellationToken ct = default)
     {
-        var q = db.OrderItems
+        var q = db.Set<OrderItem>()
             .AsNoTracking()
             .Include(i => i.Order).ThenInclude(o => o!.Customer)
             .Include(i => i.StorageLocation)
@@ -166,7 +166,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
     }
 
     public Task<int> CountActiveWorkshopItemsAsync(CancellationToken ct = default)
-        => db.OrderItems.CountAsync(
+        => db.Set<OrderItem>().CountAsync(
             i => i.Status == DomainItemStatus.Received ||
                  i.Status == DomainItemStatus.Sorted ||
                  i.Status == DomainItemStatus.InTreatment ||
@@ -178,7 +178,7 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
         string? search = null,
         CancellationToken ct = default)
     {
-        var q = db.StorageLocations.AsNoTracking().AsQueryable();
+        var q = db.Set<StorageLocation>().AsNoTracking().AsQueryable();
         if (occupiedOnly.HasValue)
             q = q.Where(l => l.IsOccupied == occupiedOnly.Value);
         if (!string.IsNullOrWhiteSpace(search))
@@ -188,26 +188,26 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
     }
 
     public Task<StorageLocation?> GetStorageLocationByIdAsync(Guid id, CancellationToken ct = default)
-        => db.StorageLocations.FirstOrDefaultAsync(l => l.Id == id, ct);
+        => db.Set<StorageLocation>().FirstOrDefaultAsync(l => l.Id == id, ct);
 
     public Task<bool> StorageLocationCodeExistsAsync(string code, CancellationToken ct = default)
-        => db.StorageLocations.AnyAsync(l => l.Code == code, ct);
+        => db.Set<StorageLocation>().AnyAsync(l => l.Code == code, ct);
 
     public Task AddStorageLocationAsync(StorageLocation location, CancellationToken ct = default)
-        => db.StorageLocations.AddAsync(location, ct).AsTask();
+        => db.Set<StorageLocation>().AddAsync(location, ct).AsTask();
 
     public Task AddOrderAsync(Order order, CancellationToken ct = default)
-        => db.Orders.AddAsync(order, ct).AsTask();
+        => db.Set<Order>().AddAsync(order, ct).AsTask();
 
     public Task AddDeliveryOrderAsync(DeliveryOrder deliveryOrder, CancellationToken ct = default)
-        => db.DeliveryOrders.AddAsync(deliveryOrder, ct).AsTask();
+        => db.Set<DeliveryOrder>().AddAsync(deliveryOrder, ct).AsTask();
 
     public Task<DeliveryZone?> GetDeliveryZoneByIdAsync(Guid zoneId, CancellationToken ct = default)
-        => db.DeliveryZones.FirstOrDefaultAsync(z => z.Id == zoneId, ct);
+        => db.Set<DeliveryZone>().FirstOrDefaultAsync(z => z.Id == zoneId, ct);
 
     public Task<Claim?> GetClaimByIdAsync(Guid claimId, CancellationToken ct = default)
-        => db.Claims.FirstOrDefaultAsync(c => c.Id == claimId, ct);
+        => db.Set<Claim>().FirstOrDefaultAsync(c => c.Id == claimId, ct);
 
     public Task AddClaimAsync(Claim claim, CancellationToken ct = default)
-        => db.Claims.AddAsync(claim, ct).AsTask();
+        => db.Set<Claim>().AddAsync(claim, ct).AsTask();
 }

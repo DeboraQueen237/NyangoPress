@@ -10,6 +10,7 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
     {
         builder.ToTable("orders");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
 
         builder.Property(x => x.TicketNumber).HasMaxLength(32).IsRequired();
         builder.Property(x => x.TrackingCode).HasMaxLength(16).IsRequired();
@@ -49,6 +50,7 @@ public sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
     {
         builder.ToTable("order_items");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
 
         builder.Property(x => x.QrCode).HasMaxLength(64).IsRequired();
         builder.Property(x => x.GarmentCode).HasMaxLength(50).IsRequired();
@@ -92,6 +94,7 @@ public sealed class ItemPhotoConfiguration : IEntityTypeConfiguration<ItemPhoto>
     {
         builder.ToTable("order_item_photos");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.FileName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.StoragePath).HasMaxLength(300).IsRequired();
         builder.Property(x => x.PublicUrl).HasMaxLength(300).IsRequired();
@@ -106,6 +109,7 @@ public sealed class ItemStatusHistoryConfiguration : IEntityTypeConfiguration<It
     {
         builder.ToTable("order_item_status_history");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.ChangedBy).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(500);
         builder.HasIndex(x => x.OrderItemId);
@@ -118,6 +122,7 @@ public sealed class StorageLocationConfiguration : IEntityTypeConfiguration<Stor
     {
         builder.ToTable("storage_locations");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Aisle).HasMaxLength(10).IsRequired();
         builder.Property(x => x.Rack).HasMaxLength(10).IsRequired();
         builder.Property(x => x.HangerNumber).HasMaxLength(10).IsRequired();
@@ -132,6 +137,7 @@ public sealed class ClaimConfiguration : IEntityTypeConfiguration<Claim>
     {
         builder.ToTable("order_claims");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Title).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(2000).IsRequired();
         builder.Property(x => x.GoodwillGestureFcfa).HasPrecision(18, 2);

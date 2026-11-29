@@ -10,6 +10,7 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     {
         builder.ToTable("customers");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
 
         builder.Property(x => x.CustomerCode).HasMaxLength(32).IsRequired();
         builder.Property(x => x.FullName).HasMaxLength(150).IsRequired();
@@ -44,6 +45,7 @@ public sealed class ContactPreferenceConfiguration : IEntityTypeConfiguration<Co
     {
         builder.ToTable("customer_contact_preferences");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.HasIndex(x => x.CustomerId).IsUnique();
     }
 }
@@ -54,6 +56,7 @@ public sealed class CompanyContractConfiguration : IEntityTypeConfiguration<Comp
     {
         builder.ToTable("company_contracts");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.CompanyName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.TaxId).HasMaxLength(60);
         builder.Property(x => x.RegistrationNumber).HasMaxLength(80);

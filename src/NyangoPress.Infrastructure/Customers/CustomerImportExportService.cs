@@ -132,7 +132,7 @@ public sealed class CustomerImportExportService(
         }
         catch (Exception ex)
         {
-            return Result.Failure<CustomerImportResultDto>("Import.InvalidFile", ex.Message);
+            return Dev2Result.Failure<CustomerImportResultDto>("Import.InvalidFile", ex.Message);
         }
 
         var errors = new List<CustomerImportErrorDto>();

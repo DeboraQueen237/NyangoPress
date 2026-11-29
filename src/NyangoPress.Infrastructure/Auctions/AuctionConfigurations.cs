@@ -10,6 +10,7 @@ public sealed class AuctionLotConfiguration : IEntityTypeConfiguration<AuctionLo
     {
         builder.ToTable("auction_lots");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.LotNumber).HasMaxLength(32).IsRequired();
         builder.Property(x => x.Title).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(1000);
@@ -30,6 +31,7 @@ public sealed class AuctionBidConfiguration : IEntityTypeConfiguration<AuctionBi
     {
         builder.ToTable("auction_bids");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.BidderName).HasMaxLength(150).IsRequired();
         builder.Property(x => x.BidderPhone).HasMaxLength(30).IsRequired();
         builder.Property(x => x.AmountFcfa).HasPrecision(18, 2);

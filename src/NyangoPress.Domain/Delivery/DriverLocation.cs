@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Delivery;
 
-public class DriverLocation : BaseEntity
+public class DriverLocation : Dev2Entity
 {
     public Guid DriverId { get; set; }
     public string DriverName { get; set; } = string.Empty;

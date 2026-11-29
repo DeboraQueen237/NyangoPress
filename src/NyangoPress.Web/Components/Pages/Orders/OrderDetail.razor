@@ -1,11 +1,12 @@
 @page "/orders/{Id:guid}"
+@implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
 @inject LanguageService L
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<PageTitle>NyangoPress — @(_order?.TicketNumber ?? "Commande")</PageTitle>
+<PageTitle>NyangoPress — @(_order?.TicketNumber ?? L.T("Nav.Orders"))</PageTitle>
 
 @if (_loading)
 {
@@ -13,12 +14,12 @@
 }
 else if (_order is null)
 {
-    <MudAlert Severity="Severity.Error">Commande introuvable.</MudAlert>
+    <MudAlert Severity="Severity.Error">@L.T("Orders.NotFound")</MudAlert>
 }
 else
 {
-    <NpPageHeader Title="@($"Ticket {_order.TicketNumber}")"
-                  Subtitle="@($"{_order.CustomerName} ({_order.CustomerPhone}) · Code suivi public : {_order.TrackingCode}")"
+    <NpPageHeader Title="@($"{L.T("Orders.Ticket")} {_order.TicketNumber}")"
+                  Subtitle="@($"{_order.CustomerName} ({_order.CustomerPhone}) · {(L.IsFrench ? "Code suivi public" : "Public tracking code")} : {_order.TrackingCode}")"
                   Icon="@Icons.Material.Filled.Receipt">
         <Actions>
             <NpStatusBadge Status="_order.Status" />
@@ -44,17 +45,17 @@ else
 
     <MudGrid Spacing="3" Class="mb-4">
         <MudItem xs="12" sm="4">
-            <NpKpiCard Label="Total TTC" Value="@($"{(_order.TotalFcfa + _order.StorageFeeFcfa):N0} FCFA")" Icon="@Icons.Material.Filled.ReceiptLong" Color="Color.Primary" Subtext="@($"Frais garde : {_order.StorageFeeFcfa:N0} FCFA")" />
+            <NpKpiCard Label="@(L.IsFrench ? "Total TTC" : "Total Amount")" Value="@($"{(_order.TotalFcfa + _order.StorageFeeFcfa):N0} {L.T("Common.Fcfa")}")" Icon="@Icons.Material.Filled.ReceiptLong" Color="Color.Primary" Subtext="@($"{(L.IsFrench ? "Frais garde" : "Storage fee")} : {_order.StorageFeeFcfa:N0} {L.T("Common.Fcfa")}")" />
         </MudItem>
         <MudItem xs="12" sm="4">
-            <NpKpiCard Label="Déjà payé" Value="@($"{_order.PaidFcfa:N0} FCFA")" Icon="@Icons.Material.Filled.Payments" Color="Color.Success" />
+            <NpKpiCard Label="@(L.IsFrench ? "Déjà payé" : "Already paid")" Value="@($"{_order.PaidFcfa:N0} {L.T("Common.Fcfa")}")" Icon="@Icons.Material.Filled.Payments" Color="Color.Success" />
         </MudItem>
         <MudItem xs="12" sm="4">
-            <NpKpiCard Label="Solde restant" Value="@($"{_order.BalanceFcfa:N0} FCFA")" Icon="@Icons.Material.Filled.AccountBalanceWallet" Color="@(_order.BalanceFcfa > 0 ? Color.Error : Color.Success)" />
+            <NpKpiCard Label="@(L.IsFrench ? "Solde restant" : "Remaining balance")" Value="@($"{_order.BalanceFcfa:N0} {L.T("Common.Fcfa")}")" Icon="@Icons.Material.Filled.AccountBalanceWallet" Color="@(_order.BalanceFcfa > 0 ? Color.Error : Color.Success)" />
         </MudItem>
     </MudGrid>
 
-    <NpCard Title="Articles & Étiquettes QR" Icon="@Icons.Material.Filled.QrCode2" Class="mb-4 np-print-area">
+    <NpCard Title="@(L.IsFrench ? "Articles & Étiquettes QR" : "Items & QR Labels")" Icon="@Icons.Material.Filled.QrCode2" Class="mb-4 np-print-area">
         <MudGrid Spacing="3">
             @foreach (var item in _order.Items)
             {
@@ -66,12 +67,12 @@ else
                                     <MudText Typo="Typo.subtitle1" Style="font-weight:700;">@item.GarmentName</MudText>
                                     <NpStatusBadge Status="item.Status" />
                                 </div>
-                                <MudText Typo="Typo.body2" Color="Color.Secondary">@item.ServiceName · <b>@item.FinalPriceFcfa.ToString("N0") FCFA</b></MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">@item.ServiceName · <b>@item.FinalPriceFcfa.ToString("N0") @L.T("Common.Fcfa")</b></MudText>
                                 <MudText Typo="Typo.caption" Color="Color.Secondary">
                                     QR : <b>@item.QrCode</b>
                                     @if (!string.IsNullOrWhiteSpace(item.StorageLocationCode))
                                     {
-                                        <span> · Emplacement : <b>@item.StorageLocationCode</b></span>
+                                        <span> · @(L.IsFrench ? "Emplacement" : "Rack") : <b>@item.StorageLocationCode</b></span>
                                     }
                                 </MudText>
                                 @if (!string.IsNullOrWhiteSpace(item.DefectNotes) || item.PredefinedDefects.Count > 0)
@@ -88,7 +89,7 @@ else
                         </div>
 
                         <MudDivider Class="my-2" />
-                        <MudText Typo="Typo.caption" Style="font-weight:600;">Traçabilité :</MudText>
+                        <MudText Typo="Typo.caption" Style="font-weight:600;">@(L.IsFrench ? "Traçabilité" : "Traceability") :</MudText>
                         <div class="d-flex flex-wrap gap-1 mt-1">
                             @foreach (var h in item.History)
                             {
@@ -105,7 +106,7 @@ else
         @if (!string.IsNullOrWhiteSpace(_order.TermsSummary))
         {
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-4 d-block">
-                CGV acceptées (@_order.TermsAcceptedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")) : @_order.TermsSummary
+                @(L.IsFrench ? "CGV acceptées" : "T&C accepted") (@_order.TermsAcceptedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")) : @_order.TermsSummary
             </MudText>
         }
     </NpCard>
@@ -113,13 +114,13 @@ else
     <NpCard Title="@L.T("Orders.Claims")" Icon="@Icons.Material.Filled.ReportProblem">
         <HeaderActions>
             <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" OnClick="@(() => _showClaimDialog = true)">
-                Ouvrir une réclamation
+                @L.T("Orders.NewClaim")
             </MudButton>
         </HeaderActions>
         <ChildContent>
             @if (_order.Claims.Count == 0)
             {
-                <MudText Typo="Typo.body2" Color="Color.Secondary">Aucune réclamation sur cette commande.</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Orders.NoClaims")</MudText>
             }
             else
             {
@@ -134,7 +135,7 @@ else
                         @if (cl.Status is ClaimStatus.Open or ClaimStatus.InReview && Session.HasAnyRole(Roles.Admin, Roles.Manager))
                         {
                             <MudButton Size="Size.Small" Color="Color.Success" Variant="Variant.Text" Class="mt-2"
-                                       OnClick="@(() => OpenResolveClaim(cl))">Résoudre (Manager)</MudButton>
+                                       OnClick="@(() => OpenResolveClaim(cl))">@(L.IsFrench ? "Résoudre (Manager)" : "Resolve (Manager)")</MudButton>
                         }
                     </MudPaper>
                 }
@@ -150,68 +151,68 @@ else
         {
             <MudStack Spacing="3">
                 <MudAlert Severity="@(_order.BalanceFcfa > 0 ? Severity.Warning : Severity.Success)" Dense="true">
-                    Solde actuel : <b>@_order.BalanceFcfa.ToString("N0") FCFA</b>
+                    @(L.IsFrench ? "Solde actuel" : "Current balance") : <b>@_order.BalanceFcfa.ToString("N0") @L.T("Common.Fcfa")</b>
                 </MudAlert>
-                <MudNumericField T="decimal" @bind-Value="_pickupPayment" Label="Montant encaissé au retrait (FCFA)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudNumericField T="decimal" @bind-Value="_pickupPayment" Label="@(L.IsFrench ? "Montant encaissé au retrait (FCFA)" : "Amount collected at pickup (FCFA)")" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
                 {
-                    <MudCheckBox @bind-Value="_overrideBalance" Label="Dérogation Manager (autoriser retrait avec solde impayé)" Color="Color.Warning" />
+                    <MudCheckBox @bind-Value="_overrideBalance" Label="@(L.IsFrench ? "Dérogation Manager (autoriser retrait avec solde impayé)" : "Manager override (allow pickup with unpaid balance)")" Color="Color.Warning" />
                     @if (_overrideBalance)
                     {
-                        <MudTextField @bind-Value="_overrideReason" Label="Motif obligatoire (tracé dans l'audit)" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        <MudTextField @bind-Value="_overrideReason" Label="@(L.IsFrench ? "Motif obligatoire (tracé dans l'audit)" : "Mandatory reason (logged in audit)")" Variant="Variant.Outlined" Margin="Margin.Dense" />
                     }
                 }
-                <NpSignaturePad @ref="_signaturePad" Label="Signature numérique du client" />
+                <NpSignaturePad @ref="_signaturePad" />
             </MudStack>
         }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _showPickupDialog = false)">@L.T("Common.Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmPickupAsync">Confirmer le retrait</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmPickupAsync">@L.T("Orders.ConfirmPickup")</MudButton>
     </DialogActions>
 </MudDialog>
 
 <MudDialog @bind-Visible="_showCancelDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
     <TitleContent><MudText Typo="Typo.h6">@L.T("Orders.CancelOrder")</MudText></TitleContent>
     <DialogContent>
-        <MudTextField @bind-Value="_cancelReason" Label="Justification obligatoire (audit)" Lines="3" Variant="Variant.Outlined" />
+        <MudTextField @bind-Value="_cancelReason" Label="@(L.IsFrench ? "Justification obligatoire (audit)" : "Mandatory justification (audit)")" Lines="3" Variant="Variant.Outlined" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _showCancelDialog = false)">@L.T("Common.Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmCancelAsync">Confirmer l'annulation</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmCancelAsync">@L.T("Orders.ConfirmCancel")</MudButton>
     </DialogActions>
 </MudDialog>
 
 <MudDialog @bind-Visible="_showClaimDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Nouvelle réclamation</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Orders.NewClaim")</MudText></TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudTextField @bind-Value="_claimTitle" Label="Objet" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudTextField @bind-Value="_claimDesc" Label="Description détaillée" Lines="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_claimTitle" Label="@(L.IsFrench ? "Objet" : "Subject")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_claimDesc" Label="@(L.IsFrench ? "Description détaillée" : "Detailed description")" Lines="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
             <NpPhotoCapture @bind-Photos="_claimPhotos" />
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _showClaimDialog = false)">@L.T("Common.Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="SubmitClaimAsync">Enregistrer</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="SubmitClaimAsync">@L.T("Common.Save")</MudButton>
     </DialogActions>
 </MudDialog>
 
 <MudDialog @bind-Visible="_showResolveClaimDialog" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent><MudText Typo="Typo.h6">Résoudre la réclamation</MudText></TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Orders.ResolveClaim")</MudText></TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudSelect T="ClaimStatus" @bind-Value="_resolveStatus" Label="Décision" Variant="Variant.Outlined" Margin="Margin.Dense">
-                <MudSelectItem Value="ClaimStatus.Resolved">Résolue</MudSelectItem>
-                <MudSelectItem Value="ClaimStatus.Rejected">Rejetée</MudSelectItem>
+            <MudSelect T="ClaimStatus" @bind-Value="_resolveStatus" Label="@(L.IsFrench ? "Décision" : "Decision")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="ClaimStatus.Resolved">@(L.IsFrench ? "Résolue" : "Resolved")</MudSelectItem>
+                <MudSelectItem Value="ClaimStatus.Rejected">@(L.IsFrench ? "Rejetée" : "Rejected")</MudSelectItem>
             </MudSelect>
-            <MudNumericField T="decimal?" @bind-Value="_resolveGoodwill" Label="Geste commercial (FCFA)" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudTextField @bind-Value="_resolveNotes" Label="Notes de résolution" Lines="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="decimal?" @bind-Value="_resolveGoodwill" Label="@(L.IsFrench ? "Geste commercial (FCFA)" : "Goodwill compensation (FCFA)")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_resolveNotes" Label="@(L.IsFrench ? "Notes de résolution" : "Resolution notes")" Lines="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _showResolveClaimDialog = false)">@L.T("Common.Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="SubmitResolveClaimAsync">Valider</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="SubmitResolveClaimAsync">@L.T("Common.Validate")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -241,7 +242,11 @@ else
     private decimal? _resolveGoodwill;
     private string _resolveNotes = string.Empty;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -269,14 +274,11 @@ else
 
         if (res.IsSuccess)
         {
-            Snackbar.Add("Retrait validé avec succès !", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Retrait validé avec succès !" : "Pickup completed successfully!", Severity.Success);
             _showPickupDialog = false;
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur retrait", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task ConfirmCancelAsync()
@@ -285,14 +287,11 @@ else
         var res = await Api.CancelOrderAsync(_order.Id, new CancelOrderRequest(_cancelReason, _order.RowVersion));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Commande annulée.", Severity.Info);
+            Snackbar.Add(L.IsFrench ? "Commande annulée." : "Order cancelled.", Severity.Info);
             _showCancelDialog = false;
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur annulation", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task SubmitClaimAsync()
@@ -301,14 +300,11 @@ else
         var res = await Api.OpenClaimAsync(_order.Id, new CreateClaimRequest(null, _claimTitle, _claimDesc, _claimPhotos.FirstOrDefault()));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Réclamation enregistrée.", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Réclamation enregistrée." : "Claim registered.", Severity.Success);
             _showClaimDialog = false;
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private void OpenResolveClaim(ClaimDto cl)
@@ -324,15 +320,16 @@ else
         var res = await Api.ResolveClaimAsync(_resolvingClaimId, new ResolveClaimRequest(_resolveStatus, _resolveNotes, _resolveGoodwill));
         if (res.IsSuccess)
         {
-            Snackbar.Add("Réclamation clôturée.", Severity.Success);
+            Snackbar.Add(L.IsFrench ? "Réclamation clôturée." : "Claim resolved.", Severity.Success);
             _showResolveClaimDialog = false;
             await LoadAsync();
         }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? "Erreur", Severity.Error);
-        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
     }
 
     private async Task PrintAsync() => await JS.InvokeVoidAsync("nyangoPress.printPage");
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnChange -= HandleLang;
 }

@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using NyangoPress.Api.Common;
 using NyangoPress.Application.Auctions;
+using NyangoPress.Application.Common;
 using NyangoPress.Shared.Auctions;
-using NyangoPress.Shared.Common;
 
 namespace NyangoPress.Api.Endpoints.Auctions;
 
@@ -12,7 +12,7 @@ public static class AuctionEndpoints
     {
         var group = app.MapGroup("/api/auctions")
             .WithTags("Auctions")
-            .RequireAuthorization(Policies.AuctionsManage);
+            .RequireAuthorization(Policies.ExceptionalDiscount);
 
         group.MapGet("/unclaimed", async (
             [FromQuery] int? thresholdDays,
@@ -39,7 +39,7 @@ public static class AuctionEndpoints
         {
             var res = await service.CreateLotAsync(request, ct);
             return res.IsSuccess
-                ? Results.Created($"/api/auctions/lots/{res.Value!.Id}", res.Value)
+                ? Results.Created($"/api/auctions/lots/{res.Value.Id}", res.Value)
                 : res.ToHttpResult();
         });
 

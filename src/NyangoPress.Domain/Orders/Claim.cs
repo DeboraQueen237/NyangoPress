@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Orders;
 
-public class Claim : BaseEntity
+public class Claim : Dev2Entity
 {
     public Guid OrderId { get; set; }
     public Order? Order { get; set; }

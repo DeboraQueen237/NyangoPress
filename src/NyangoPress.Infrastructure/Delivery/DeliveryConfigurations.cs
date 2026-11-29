@@ -10,6 +10,7 @@ public sealed class DeliveryZoneConfiguration : IEntityTypeConfiguration<Deliver
     {
         builder.ToTable("delivery_zones");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Districts).HasMaxLength(500).IsRequired();
         builder.Property(x => x.FeeFcfa).HasPrecision(18, 2);
@@ -24,6 +25,7 @@ public sealed class DeliveryOrderConfiguration : IEntityTypeConfiguration<Delive
     {
         builder.ToTable("delivery_orders");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.DeliveryFeeFcfa).HasPrecision(18, 2);
         builder.Property(x => x.Address).HasMaxLength(300).IsRequired();
         builder.Property(x => x.DriverName).HasMaxLength(150);
@@ -56,6 +58,7 @@ public sealed class DeliveryTourConfiguration : IEntityTypeConfiguration<Deliver
     {
         builder.ToTable("delivery_tours");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TourCode).HasMaxLength(32).IsRequired();
         builder.Property(x => x.DriverName).HasMaxLength(150).IsRequired();
         builder.HasIndex(x => x.TourCode).IsUnique();
@@ -69,6 +72,7 @@ public sealed class DriverLocationConfiguration : IEntityTypeConfiguration<Drive
     {
         builder.ToTable("driver_locations");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.DriverName).HasMaxLength(150).IsRequired();
         builder.HasIndex(x => new { x.DriverId, x.RecordedAt });
     }
@@ -80,6 +84,7 @@ public sealed class PickupRequestConfiguration : IEntityTypeConfiguration<Pickup
     {
         builder.ToTable("pickup_requests");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.ReferenceCode).HasMaxLength(32).IsRequired();
         builder.Property(x => x.CustomerName).HasMaxLength(150).IsRequired();
         builder.Property(x => x.CustomerPhone).HasMaxLength(30).IsRequired();

@@ -2,7 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Auctions;
 
-public class AuctionBid : BaseEntity
+public class AuctionBid : Dev2Entity
 {
     public Guid AuctionLotId { get; set; }
     public AuctionLot? AuctionLot { get; set; }

@@ -1,5 +1,7 @@
 using FluentValidation;
 using NyangoPress.Application.Common;
+using NyangoPress.Application.Common.Events;
+using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Auctions;
 using NyangoPress.Domain.Orders;
 using NyangoPress.Shared.Auctions;
@@ -113,7 +115,7 @@ public sealed class AuctionService(
                     OrderItemId = item.Id,
                     FromStatus = DomainItemStatus.Ready,
                     ToStatus = DomainItemStatus.Unclaimed,
-                    ChangedBy = currentUser.DisplayName,
+                    ChangedBy = (currentUser.UserName ?? "System"),
                     ChangedByUserId = currentUser.UserId,
                     ChangedAt = now,
                     Notes = $"Marqué non réclamé après {days} jours (frais de garde estimés : {storageFee:N0} FCFA)"
@@ -133,20 +135,21 @@ public sealed class AuctionService(
                 order.RefreshStatus(now);
                 if (order.Customer is not null)
                 {
-                    await notificationService.EnqueueAsync(
-                        new NotificationRequest(
-                            "order.overdue.final",
-                            order.CustomerId,
-                            null,
-                            order.Customer.Email,
-                            order.Customer.WhatsAppNumber ?? order.Customer.Phone,
-                            new Dictionary<string, string>
-                            {
-                                ["customer_name"] = order.Customer.FullName,
-                                ["ticket"] = order.TicketNumber,
-                                ["storage_fee"] = order.StorageFeeFcfa.ToString("N0")
-                            }),
-                        ct);
+                    await notificationService.SendCustomerNotificationAsync(
+                        NotificationTemplateKeys.OrderAbandoned,
+                        order.CustomerId,
+                        order.Customer.FullName,
+                        order.Customer.Email,
+                        order.Customer.WhatsAppNumber ?? order.Customer.Phone,
+                        new Dictionary<string, string>
+                        {
+                            ["CustomerName"] = order.Customer.FullName,
+                            ["TicketNumber"] = order.TicketNumber,
+                            ["DaysSinceReady"] = "60+",
+                            ["StorageFee"] = order.StorageFeeFcfa.ToString("N0")
+                        },
+                        correlationId: $"order:{order.Id}:abandoned",
+                        ct: ct);
                 }
             }
 
@@ -168,7 +171,7 @@ public sealed class AuctionService(
     {
         var lot = await store.GetLotByIdAsync(id, ct);
         return lot is null
-            ? Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot d'enchères introuvable.")
+            ? Dev2Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot d'enchères introuvable.")
             : Result.Success(MapLot(lot));
     }
 
@@ -176,15 +179,15 @@ public sealed class AuctionService(
     {
         var validation = await createValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<AuctionLotDto>("Auction.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<AuctionLotDto>("Auction.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var items = await store.GetItemsByIdsAsync(request.OrderItemIds, ct);
         if (items.Count == 0)
-            return Result.Failure<AuctionLotDto>("Auction.NoValidItems", "Aucun article non réclamé valide sélectionné.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.NoValidItems", "Aucun article non réclamé valide sélectionné.");
 
         if (items.Any(i => i.Status != DomainItemStatus.Unclaimed || i.AuctionLotId.HasValue || !(i.Order?.AcceptedTermsAndConditions ?? false)))
         {
-            return Result.Failure<AuctionLotDto>(
+            return Dev2Result.Failure<AuctionLotDto>(
                 "Auction.ItemsNotEligible",
                 "Seuls les articles au statut 'Non réclamé' avec CGV acceptées et non affectés à un autre lot peuvent être mis aux enchères.");
         }
@@ -220,9 +223,9 @@ public sealed class AuctionService(
     {
         var lot = await store.GetLotByIdAsync(lotId, ct);
         if (lot is null)
-            return Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot introuvable.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot introuvable.");
         if (lot.Status != DomainAuctionLotStatus.Draft)
-            return Result.Failure<AuctionLotDto>("Auction.InvalidState", "Seul un lot en brouillon peut être ouvert.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.InvalidState", "Seul un lot en brouillon peut être ouvert.");
 
         lot.Status = DomainAuctionLotStatus.Open;
         lot.OpensAt = DateTimeOffset.UtcNow;
@@ -234,14 +237,14 @@ public sealed class AuctionService(
     {
         var validation = await bidValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
-            return Result.Failure<AuctionLotDto>("Auction.ValidationFailed", validation.Errors[0].ErrorMessage);
+            return Dev2Result.Failure<AuctionLotDto>("Auction.ValidationFailed", validation.Errors[0].ErrorMessage);
 
         var lot = await store.GetLotByIdAsync(lotId, ct);
         if (lot is null)
-            return Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot introuvable.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot introuvable.");
 
         if (lot.Status != DomainAuctionLotStatus.Open)
-            return Result.Failure<AuctionLotDto>("Auction.NotOpen", "Ce lot n'est pas ouvert aux enchères.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.NotOpen", "Ce lot n'est pas ouvert aux enchères.");
 
         var minAllowed = lot.Bids.Count == 0
             ? lot.StartingPriceFcfa
@@ -249,7 +252,7 @@ public sealed class AuctionService(
 
         if (request.AmountFcfa < minAllowed)
         {
-            return Result.Failure<AuctionLotDto>(
+            return Dev2Result.Failure<AuctionLotDto>(
                 "Auction.BidTooLow",
                 $"L'offre minimum est de {minAllowed:N0} FCFA.");
         }
@@ -282,10 +285,10 @@ public sealed class AuctionService(
     {
         var lot = await store.GetLotByIdAsync(lotId, ct);
         if (lot is null)
-            return Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot introuvable.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.LotNotFound", "Lot introuvable.");
 
         if (lot.Status is DomainAuctionLotStatus.Awarded or DomainAuctionLotStatus.Cancelled)
-            return Result.Failure<AuctionLotDto>("Auction.AlreadyFinalized", "Ce lot est déjà clôturé/adjugé.");
+            return Dev2Result.Failure<AuctionLotDto>("Auction.AlreadyFinalized", "Ce lot est déjà clôturé/adjugé.");
 
         var now = DateTimeOffset.UtcNow;
         var winningBid = lot.Bids.OrderByDescending(b => b.AmountFcfa).FirstOrDefault();
@@ -316,7 +319,7 @@ public sealed class AuctionService(
                         OrderItemId = item.Id,
                         FromStatus = DomainItemStatus.Unclaimed,
                         ToStatus = DomainItemStatus.Auctioned,
-                        ChangedBy = currentUser.DisplayName,
+                        ChangedBy = (currentUser.UserName ?? "System"),
                         ChangedByUserId = currentUser.UserId,
                         ChangedAt = now,
                         Notes = $"Adjugé lot {lot.LotNumber} à {winningBid.BidderName} ({winningBid.AmountFcfa:N0} FCFA)"
