@@ -60,6 +60,12 @@ public sealed class NyangoPressApiFactory : WebApplicationFactory<Program>, IAsy
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.EnsureCreatedAsync();
         await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync();
+
+        if (!await db.Set<NyangoPress.Domain.Knowledge.StainGuideEntry>().AnyAsync())
+        {
+            db.Set<NyangoPress.Domain.Knowledge.StainGuideEntry>().AddRange(NyangoPress.Infrastructure.Knowledge.StainGuideSeed.All());
+            await db.SaveChangesAsync();
+        }
     }
 
     public new async Task DisposeAsync()
