@@ -1,0 +1,135 @@
+@page "/stain-guide"
+@attribute [Authorize]
+@inject ApiClient Api
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress - Assistant Détachage</PageTitle>
+
+<NpPageHeader Title="Assistant Détachage"
+              Subtitle="Base de connaissances des techniques de détachage par type de tache et tissu (INN-02)"
+              Icon="@Icons.Material.Filled.AutoFixHigh">
+    <Actions>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Refresh"
+                   OnClick="SearchAsync">
+            Actualiser
+        </MudButton>
+    </Actions>
+</NpPageHeader>
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid>
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_searchQuery"
+                          Label="Rechercher une tache (ex: café, sang, graisse, herbe...)"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          OnKeyUp="SearchAsync" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_fabricFilter"
+                          Label="Filtrer par tissu (ex: coton, soie, laine, synthétique...)"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.FilterAlt"
+                          Immediate="true"
+                          OnKeyUp="SearchAsync" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else if (!_guides.Any())
+{
+    <MudAlert Severity="Severity.Info" Class="mt-4">
+        Aucune fiche de détachage trouvée pour ces critères de recherche.
+    </MudAlert>
+}
+else
+{
+    <MudGrid>
+        @foreach (var guide in _guides)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Elevation="2" Class="h-100 d-flex flex-column">
+                    <MudCardHeader>
+                        <CardHeaderAvatar>
+                            <MudAvatar Color="Color.Secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.Colorize" />
+                            </MudAvatar>
+                        </CardHeaderAvatar>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@guide.Stain</MudText>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
+                                @guide.Fabric
+                            </MudChip>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    <MudCardContent Class="flex-grow-1">
+                        @if (!string.IsNullOrWhiteSpace(guide.Products))
+                        {
+                            <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="mb-1">
+                                Produits conseillés :
+                            </MudText>
+                            <MudText Typo="Typo.body2" Class="mb-3 text-muted">
+                                @guide.Products
+                            </MudText>
+                        }
+
+                        <MudText Typo="Typo.subtitle2" Class="mb-1">
+                            Procédure à suivre :
+                        </MudText>
+                        <MudList T="string" Dense="true">
+                            @foreach (var step in guide.Steps)
+                            {
+                                <MudListItem Icon="@Icons.Material.Filled.CheckCircleOutline" IconColor="Color.Success">
+                                    @step
+                                </MudListItem>
+                            }
+                        </MudList>
+
+                        @if (!string.IsNullOrWhiteSpace(guide.Warning))
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                                <strong>Attention :</strong> @guide.Warning
+                            </MudAlert>
+                        }
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<StainGuideDto> _guides = new();
+    private bool _loading = true;
+    private string? _searchQuery;
+    private string? _fabricFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        _loading = true;
+        var res = await Api.SearchStainGuideAsync(_searchQuery, _fabricFilter);
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _guides = res.Data.ToList();
+        }
+        else
+        {
+            Snackbar.Add(res.Error?.Message ?? "Erreur lors du chargement des fiches", Severity.Error);
+        }
+        _loading = false;
+    }
+}
