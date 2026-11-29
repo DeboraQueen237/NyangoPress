@@ -6,11 +6,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using NyangoPress.Application.Inventory;
 using NyangoPress.Application.Notifications;
-using NyangoPress.Domain.Notifications;
 using NyangoPress.Application.Suppliers;
+using NyangoPress.Domain.Notifications;
 using NyangoPress.Infrastructure.Inventory;
-using NyangoPress.Infrastructure.Suppliers;
 using NyangoPress.Infrastructure.Notifications.Channels;
+using NyangoPress.Infrastructure.Suppliers;
 
 namespace NyangoPress.Infrastructure.Notifications;
 

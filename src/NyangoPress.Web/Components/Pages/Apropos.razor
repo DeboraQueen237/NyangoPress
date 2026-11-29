@@ -1,11 +1,12 @@
 @page "/apropos"
 @layout PublicLayout
-@using NyangoPress.Web.Components.Layout
+@implements IDisposable
+@inject LanguageService L
 
-<PageTitle>À propos</PageTitle>
+<PageTitle>@L.T("Public.About")</PageTitle>
 
 <section class="np-section">
-    <MudText Typo="Typo.h3" GutterBottom="true">Comment ça marche ?</MudText>
+    <MudText Typo="Typo.h3" GutterBottom="true">@L.T("Public.HowItWorks")</MudText>
     <div class="np-rail mt-4">
         <div class="np-rail-track" role="list">
             @for (var i = 0; i < PublicContent.Steps.Length; i++)
@@ -14,8 +15,8 @@
                 <div class="np-tag np-tag-wide" role="listitem" style="--tag:@step.Color; --i:@i">
                     <span class="np-tag-string"></span>
                     <span class="np-tag-hole"></span>
-                    <span class="np-tag-label">@step.Label</span>
-                    <span class="np-tag-text">@step.Text</span>
+                    <span class="np-tag-label">@(L.IsFrench ? step.LabelFr : step.LabelEn)</span>
+                    <span class="np-tag-text">@(L.IsFrench ? step.TextFr : step.TextEn)</span>
                 </div>
             }
         </div>
@@ -23,14 +24,20 @@
 </section>
 
 <section class="np-section">
-    <MudText Typo="Typo.h4" GutterBottom="true">Avis de nos clients</MudText>
+    <MudText Typo="Typo.h4" GutterBottom="true">@L.T("Public.Reviews")</MudText>
     <div class="np-grid mt-4">
         @foreach (var r in PublicContent.Reviews)
         {
             <MudPaper Elevation="0" Class="np-stitch pa-5">
-                <MudText Typo="Typo.body1">« @r.Text »</MudText>
-                <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="mt-3">@r.Author</MudText>
+                <MudText Typo="Typo.body1">« @(L.IsFrench ? r.TextFr : r.TextEn) »</MudText>
+                <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="mt-3">@(L.IsFrench ? r.AuthorFr : r.AuthorEn)</MudText>
             </MudPaper>
         }
     </div>
 </section>
+
+@code {
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
+}
