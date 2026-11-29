@@ -1,0 +1,46 @@
+.np-camp {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 24px;
+    align-items: start;
+}
+
+.np-camp-side {
+    position: sticky;
+    top: 80px;
+}
+
+.np-switches {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.np-when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 8px;
+}
+
+/* Bulle de message façon messagerie */
+.np-bubble {
+    margin-top: 6px;
+    padding: 12px 14px;
+    border-radius: 14px 14px 14px 2px;
+    background: color-mix(in srgb, var(--np-aqua) 18%, var(--mud-palette-surface));
+    border: 1px solid var(--mud-palette-lines-default);
+    box-shadow: var(--np-shadow);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 959px) {
+    .np-camp {
+        grid-template-columns: 1fr;
+    }
+
+    .np-camp-side {
+        position: static;
+    }
+}

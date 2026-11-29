@@ -1,10 +1,10 @@
-using NyangoPress.Infrastructure.Jobs;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NyangoPress.Domain.Notifications;
+using NyangoPress.Infrastructure.Jobs;
 using NyangoPress.Infrastructure.Notifications.Seed;
 using NyangoPress.Infrastructure.Persistence;
 

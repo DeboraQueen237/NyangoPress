@@ -47,6 +47,7 @@
     @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager))
     {
         <MudNavLink Href="/auctions" Icon="@Icons.Material.Filled.Gavel">@L.T("Nav.Auctions")</MudNavLink>
+        <MudNavLink Href="/campagnes" Icon="@Icons.Material.Filled.Campaign">@L.T("Nav.Campaigns")</MudNavLink>
     }
 
     <MudDivider Class="my-2" Style="border-color:rgba(255,255,255,0.12);" />

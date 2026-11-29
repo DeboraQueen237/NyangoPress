@@ -1,6 +1,9 @@
 @page "/caisse"
 @implements IDisposable
+@using Microsoft.AspNetCore.Components.Forms
 @inject ISnackbar Snackbar
+@inject IGarmentRecognizer Recognizer
+@inject ILogger<Caisse> Logger
 @inject LanguageService L
 
 <PageTitle>@L.T("Nav.PosShort")</PageTitle>
@@ -9,14 +12,79 @@
 
 <div class="np-pos">
     <div>
-        <MudTextField @bind-Value="_search"
-                      Immediate="true"
-                      Placeholder="@L.T("Common.Search")"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense"
-                      Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search"
-                      Class="mb-3" />
+        <div class="np-toolbar">
+            <div class="np-search">
+                <MudTextField @bind-Value="_search"
+                              Immediate="true"
+                              Placeholder="@(L.IsFrench ? "Rechercher un habit" : "Search a garment")"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              FullWidth="true"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" />
+            </div>
+            <label class="np-photo-btn">
+                <MudIcon Icon="@Icons.Material.Filled.PhotoCamera" Size="Size.Small" />
+                <span>@(L.IsFrench ? "Reconnaître par photo" : "Recognize by photo")</span>
+                <InputFile OnChange="OnPhoto" accept="image/*" capture="environment" hidden />
+            </label>
+        </div>
+
+        @if (_panelOpen)
+        {
+            <div class="np-photo-panel np-stitch">
+                @if (_photoUrl is not null)
+                {
+                    <img class="np-photo-thumb" src="@_photoUrl" alt="@(L.IsFrench ? "Photo de l'habit" : "Garment photo")" />
+                }
+                <div class="np-photo-body">
+                    @if (_recognizing)
+                    {
+                        <div class="np-photo-wait">
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                            <span>@(L.IsFrench ? "Analyse en cours…" : "Analyzing photo…")</span>
+                        </div>
+                    }
+                    else if (_photoErrorKey is not null)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error">@PhotoErrorMessage(_photoErrorKey)</MudText>
+                    }
+                    else if (_suggestions is { Count: > 0 })
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mb-2">
+                            @(L.IsFrench ? "Cet habit ressemble à :" : "This garment looks like:")
+                        </MudText>
+                        <div class="np-suggestions">
+                            @for (var i = 0; i < _suggestions.Count; i++)
+                            {
+                                var suggestion = _suggestions[i];
+                                var name = Find(suggestion.GarmentId)?.Name ?? suggestion.GarmentId;
+                                <MudButton Size="Size.Small"
+                                           Variant="@(i == 0 ? Variant.Filled : Variant.Outlined)"
+                                           Color="Color.Primary"
+                                           OnClick="() => PickSuggestion(suggestion)">
+                                    @name · @suggestion.Confidence.ToString("P0")
+                                </MudButton>
+                            }
+                        </div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                            @(L.IsFrench ? "Le caissier confirme toujours le choix." : "Cashier always confirms the final choice.")
+                            @if (Recognizer.IsSimulation)
+                            {
+                                @(L.IsFrench ? " Mode simulation : la reconnaissance réelle viendra du serveur." : " Simulation mode: live recognition will run on the server.")
+                            }
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            @(L.IsFrench ? "Aucune suggestion. Choisissez l'habit à la main." : "No suggestions found. Pick the garment manually.")
+                        </MudText>
+                    }
+                </div>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="ClosePanel" aria-label="@L.T("Common.Close")" />
+            </div>
+        }
 
         <div class="np-chips">
             @foreach (var c in FakeGarments.Categories)
@@ -25,7 +93,7 @@
                 <MudButton Size="Size.Small"
                            Variant="@(category == _category ? Variant.Filled : Variant.Outlined)"
                            Color="Color.Primary"
-                           OnClick="() => _category = category">@category</MudButton>
+                           OnClick="() => _category = category">@CategoryLabel(category)</MudButton>
             }
         </div>
 
@@ -33,40 +101,44 @@
             @foreach (var g in Filtered())
             {
                 var garment = g;
-                <MudPaper Elevation="0" Class="np-garment np-stitch pa-4">
-                    <div class="np-garment-head">
-                        <span class="np-service-icon"><MudIcon Icon="@garment.Icon" /></span>
-                        <MudText Typo="Typo.subtitle1">@garment.Name</MudText>
-                    </div>
+                <div class="np-tile @(garment.Id == _highlightId ? "is-suggested" : "")">
+                    <MudPaper Elevation="0" Class="np-garment np-stitch pa-4">
+                        <div class="np-garment-head">
+                            <span class="np-service-icon"><MudIcon Icon="@garment.Icon" /></span>
+                            <MudText Typo="Typo.subtitle1">@garment.Name</MudText>
+                        </div>
 
-                    <div class="np-sizes">
-                        @foreach (var s in garment.Sizes)
-                        {
-                            var size = s;
-                            <button type="button"
-                                    class="np-size @(SizeOf(garment) == size ? "is-on" : "")"
-                                    @onclick="() => SetSize(garment, size)">@size</button>
-                        }
-                    </div>
+                        <div class="np-sizes">
+                            @foreach (var s in garment.Sizes)
+                            {
+                                var size = s;
+                                <button type="button"
+                                        class="np-size @(SizeOf(garment) == size ? "is-on" : "")"
+                                        @onclick="() => SetSize(garment, size)">@size</button>
+                            }
+                        </div>
 
-                    <div class="np-counter">
-                        <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="Size.Small"
-                                       Disabled="@(QtyOf(garment) <= 1)"
-                                       OnClick="() => Change(garment, -1)" />
-                        <span class="np-qty">@QtyOf(garment)</span>
-                        <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small"
-                                       OnClick="() => Change(garment, 1)" />
-                    </div>
+                        <div class="np-counter">
+                            <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="Size.Small"
+                                           Disabled="@(QtyOf(garment) <= 1)"
+                                           OnClick="() => Change(garment, -1)" />
+                            <span class="np-qty">@QtyOf(garment)</span>
+                            <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small"
+                                           OnClick="() => Change(garment, 1)" />
+                        </div>
 
-                    <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
-                               OnClick="() => Add(garment)">@(L.IsFrench ? "Ajouter" : "Add")</MudButton>
-                </MudPaper>
+                        <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
+                                   OnClick="() => Add(garment)">@(L.IsFrench ? "Ajouter" : "Add")</MudButton>
+                    </MudPaper>
+                </div>
             }
         </div>
 
         @if (!Filtered().Any())
         {
-            <MudText Color="Color.Secondary">@L.T("Common.Empty")</MudText>
+            <MudText Color="Color.Secondary">
+                @(L.IsFrench ? "Aucun habit ne correspond à la recherche." : "No garment matches your search.")
+            </MudText>
         }
     </div>
 
@@ -99,14 +171,15 @@
 
             <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-2"
                        Href="/orders/new">@(L.IsFrench ? "Continuer : caisse complète" : "Continue: full POS wizard")</MudButton>
+            <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Primary" Class="mt-2"
+                       OnClick="Next">@(L.IsFrench ? "Aperçu photos et défauts" : "Photos & defects preview")</MudButton>
         }
     </MudPaper>
 </div>
 
 @code {
-    protected override void OnInitialized() => L.OnChange += HandleLang;
-    private void HandleLang() => InvokeAsync(StateHasChanged);
-    public void Dispose() => L.OnChange -= HandleLang;
+    private const long MaxPhotoBytes = 2 * 1024 * 1024;
+
     private class Line
     {
         public required GarmentType Type { get; init; }
@@ -121,7 +194,39 @@
     private string _search = "";
     private string _category = FakeGarments.AllCategories;
 
+    // Reconnaissance par photo
+    private bool _panelOpen;
+    private bool _recognizing;
+    private string? _photoUrl;
+    private string? _photoErrorKey;
+    private string? _highlightId;
+    private IReadOnlyList<GarmentSuggestion>? _suggestions;
+
+    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
+
     private int TotalItems => _lines.Sum(l => l.Qty);
+
+    private string CategoryLabel(string category) => L.IsFrench
+        ? category
+        : category switch
+        {
+            "Tous" => "All",
+            "Hauts" => "Tops",
+            "Bas" => "Bottoms",
+            "Costumes & Robes" => "Suits & Dresses",
+            "Traditionnels" => "Traditional",
+            "Maison" => "Home Linen",
+            _ => category
+        };
+
+    private string PhotoErrorMessage(string key) => key switch
+    {
+        "NOT_IMAGE" => L.IsFrench ? "Le fichier choisi n'est pas une image." : "Selected file is not an image.",
+        "FAILED" => L.IsFrench ? "La photo n'a pas pu être analysée. Choisissez l'habit à la main." : "Photo could not be analyzed. Pick the garment manually.",
+        _ => L.T("App.ErrorUi")
+    };
 
     private IEnumerable<GarmentType> Filtered() =>
         FakeGarments.All.Where(g =>
@@ -129,7 +234,8 @@
             (string.IsNullOrWhiteSpace(_search) ||
              g.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)));
 
-    // Taille par défaut : la plus courante (M) si elle existe, sinon la première.
+    private static GarmentType? Find(string id) => FakeGarments.All.FirstOrDefault(g => g.Id == id);
+
     private string SizeOf(GarmentType g) =>
         _sizes.TryGetValue(g.Id, out var s) ? s : (g.Sizes.Contains("M") ? "M" : g.Sizes[0]);
 
@@ -158,5 +264,68 @@
     private void Remove(Line line) => _lines.Remove(line);
 
     private void Next() =>
-        Snackbar.Add("Étape suivante : photos et défauts de chaque article (à venir).", Severity.Info);
+        Snackbar.Add(
+            L.IsFrench
+                ? "Utilisez « Continuer : caisse complète » pour joindre les photos et défauts sur le dépôt."
+                : "Use “Continue: full POS wizard” to attach item photos and defects to the order.",
+            Severity.Info);
+
+    private async Task OnPhoto(InputFileChangeEventArgs e)
+    {
+        _panelOpen = true;
+        _recognizing = true;
+        _photoErrorKey = null;
+        _suggestions = null;
+        _photoUrl = null;
+
+        try
+        {
+            var file = e.File;
+            if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                _photoErrorKey = "NOT_IMAGE";
+                return;
+            }
+
+            var resized = await file.RequestImageFileAsync("image/jpeg", 800, 800);
+            await using var stream = resized.OpenReadStream(MaxPhotoBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+
+            _photoUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(bytes)}";
+            _suggestions = await Recognizer.RecognizeAsync(bytes, "image/jpeg");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Échec de la reconnaissance d'un vêtement par photo");
+            _photoErrorKey = "FAILED";
+        }
+        finally
+        {
+            _recognizing = false;
+        }
+    }
+
+    private void PickSuggestion(GarmentSuggestion suggestion)
+    {
+        var garment = Find(suggestion.GarmentId);
+        if (garment is null)
+        {
+            return;
+        }
+
+        _category = FakeGarments.AllCategories;
+        _search = garment.Name;
+        _highlightId = garment.Id;
+        ClosePanel();
+    }
+
+    private void ClosePanel()
+    {
+        _panelOpen = false;
+        _photoUrl = null;
+        _photoErrorKey = null;
+        _suggestions = null;
+    }
 }
