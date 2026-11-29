@@ -6,11 +6,12 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using NyangoPress.Application.Inventory;
 using NyangoPress.Application.Notifications;
-using NyangoPress.Application.Suppliers;
 using NyangoPress.Domain.Notifications;
+using NyangoPress.Application.Suppliers;
 using NyangoPress.Infrastructure.Inventory;
-using NyangoPress.Infrastructure.Notifications.Channels;
+using NyangoPress.Infrastructure.Jobs;
 using NyangoPress.Infrastructure.Suppliers;
+using NyangoPress.Infrastructure.Notifications.Channels;
 
 namespace NyangoPress.Infrastructure.Notifications;
 
@@ -27,7 +28,8 @@ public static class NotificationsModule
     public static IServiceCollection AddNotificationsModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<ITemplateRenderer, TemplateRenderer>();
-        services.TryAddScoped<IContactPreferenceProvider, NoContactPreferenceProvider>();
+        // Préférences réelles des clients (ContactPreference, Dev 2).
+        services.TryAddScoped<IContactPreferenceProvider, CustomerContactPreferenceProvider>();
 
         if (configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
@@ -80,6 +82,13 @@ public static class NotificationsModule
     /// </summary>
     public static IServiceCollection AddInventoryModule(this IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<JobsOptions>(configuration.GetSection(JobsOptions.SectionName));
+        services.AddSingleton<JobClock>();
+        services.AddScoped<IStockAlertNotifier, StockAlertNotifier>();
+        services.AddScoped<PickupReminderJob>();
+        services.AddScoped<AbandonedOrdersJob>();
+        services.AddScoped<LowStockJob>();
+
         services.AddScoped<StockService>();
         services.AddScoped<IProductService>(sp => sp.GetRequiredService<StockService>());
 
