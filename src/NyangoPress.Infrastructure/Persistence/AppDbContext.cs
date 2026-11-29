@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NyangoPress.Application.Common;
 using NyangoPress.Domain.Identity;
+using NyangoPress.Domain.Inventory;
 
 namespace NyangoPress.Infrastructure.Persistence;
 
@@ -18,5 +19,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         base.OnModelCreating(builder);
 
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        if (Database.IsSqlite())
+        {
+            builder.Entity<Product>()
+                .Property<uint>("Version")
+                .HasDefaultValue(1u)
+                .ValueGeneratedOnAdd()
+                .IsConcurrencyToken();
+        }
     }
 }

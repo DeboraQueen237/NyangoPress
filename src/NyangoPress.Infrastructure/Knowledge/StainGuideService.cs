@@ -6,30 +6,34 @@ using NyangoPress.Infrastructure.Persistence;
 
 namespace NyangoPress.Infrastructure.Knowledge;
 
-/// <summary>Recherche insensible à la casse (ILIKE PostgreSQL) sur la tache, les mots-clés et le textile.</summary>
+/// <summary>Recherche insensible à la casse et aux accents sur la tache, les mots-clés et le textile.</summary>
 public sealed class StainGuideService(AppDbContext db) : IStainGuideService
 {
     public async Task<IReadOnlyList<StainGuideDto>> SearchAsync(string? query, string? fabric, CancellationToken ct = default)
     {
-        var q = db.Set<StainGuideEntry>().AsNoTracking().Where(e => e.IsActive);
+        var words = (query ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(5).Select(Normalize).Where(word => word.Length > 0).ToArray();
+        var fabricFilter = Normalize(fabric);
 
-        // Chaque mot saisi doit apparaître quelque part (tache, mots-clés ou textile).
-        foreach (var word in (query ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(5))
-        {
-            var pattern = $"%{Escape(word)}%";
-            q = q.Where(e => EF.Functions.ILike(e.Stain, pattern)
-                             || (e.Keywords != null && EF.Functions.ILike(e.Keywords, pattern))
-                             || EF.Functions.ILike(e.Fabric, pattern));
-        }
+        // Keep matching provider-independent and accent-insensitive; the guide is a small reference catalogue.
+        var entries = await db.Set<StainGuideEntry>()
+            .AsNoTracking()
+            .Where(e => e.IsActive)
+            .OrderBy(e => e.Stain)
+            .ThenBy(e => e.Fabric)
+            .ToListAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(fabric))
-        {
-            var pattern = $"%{Escape(fabric.Trim())}%";
-            q = q.Where(e => EF.Functions.ILike(e.Fabric, pattern) || e.Fabric == "Tous textiles");
-        }
-
-        var items = await q.OrderBy(e => e.Stain).ThenBy(e => e.Fabric).Take(50).ToListAsync(ct);
-        return items.Select(ToDto).ToList();
+        return entries
+            .Where(e => words.All(word =>
+                Normalize(e.Stain).Contains(word)
+                || (e.Keywords is not null && Normalize(e.Keywords).Contains(word))
+                || Normalize(e.Fabric).Contains(word)))
+            .Where(e => string.IsNullOrWhiteSpace(fabric)
+                        || Normalize(e.Fabric).Contains(fabricFilter)
+                        || Normalize(e.Fabric) == "tous textiles")
+            .Take(50)
+            .Select(ToDto)
+            .ToList();
     }
 
     public async Task<StainGuideDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -72,8 +76,18 @@ public sealed class StainGuideService(AppDbContext db) : IStainGuideService
         return ToDto(entry);
     }
 
-    /// <summary>Neutralise les jokers de LIKE saisis par l'utilisateur.</summary>
-    private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+    private static string Normalize(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        var normalized = value.Normalize(System.Text.NormalizationForm.FormD);
+        var chars = normalized
+            .Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch)
+                         != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .ToArray();
+        return new string(chars).Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
+    }
 
     private static StainGuideDto ToDto(StainGuideEntry e) => new(
         e.Id, e.Stain, e.Fabric,
