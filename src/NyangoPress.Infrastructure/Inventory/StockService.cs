@@ -235,11 +235,18 @@ public sealed class StockService(AppDbContext db, IOperatorContext operatorConte
         {
             throw new InvalidOperationException("Ce produit vient d'être modifié par quelqu'un d'autre. Rechargez puis réessayez.", ex);
         }
-        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_products_Sku", StringComparison.OrdinalIgnoreCase) == true)
+        catch (DbUpdateException ex) when (IsSkuConflict(ex))
         {
             // Deux créations simultanées avec la même référence : l'index unique tranche.
             throw new InvalidOperationException($"La référence {sku} existe déjà.", ex);
         }
+    }
+
+    private static bool IsSkuConflict(DbUpdateException exception)
+    {
+        var message = exception.InnerException?.Message ?? exception.Message;
+        return message.Contains("IX_products_Sku", StringComparison.OrdinalIgnoreCase)
+               || message.Contains("products.Sku", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string Required(string? value, int maxLength, string label)

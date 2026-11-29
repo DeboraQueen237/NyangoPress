@@ -1,0 +1,177 @@
+@page "/stain-guide"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress — @L.T("Nav.StainGuide")</PageTitle>
+
+<NpPageHeader Title="@L.T("Nav.StainGuide")"
+              Subtitle="@(L.IsFrench ? "Base de connaissances des techniques de détachage par type de tache et tissu (INN-02)" : "Stain removal knowledge base by stain type and fabric (INN-02)")"
+              Icon="@Icons.Material.Filled.AutoFixHigh">
+    <Actions>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Refresh"
+                   OnClick="SearchAsync">
+            @L.T("Common.Refresh")
+        </MudButton>
+    </Actions>
+</NpPageHeader>
+
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
+    </MudAlert>
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_searchQuery"
+                              Label="@(L.IsFrench ? "Rechercher une tache (ex: café, sang, graisse, herbe...)" : "Search a stain (e.g. coffee, blood, grease, grass...)")"
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true"
+                              OnKeyUp="SearchAsync" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_fabricFilter"
+                              Label="@(L.IsFrench ? "Filtrer par tissu (ex: coton, soie, laine, synthétique...)" : "Filter by fabric (e.g. cotton, silk, wool, synthetic...)")"
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.FilterAlt"
+                              Immediate="true"
+                              OnKeyUp="SearchAsync" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (!_guides.Any())
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">
+            @(L.IsFrench ? "Aucune fiche de détachage trouvée pour ces critères de recherche." : "No stain removal guides found for these criteria.")
+        </MudAlert>
+    }
+    else
+    {
+        <MudGrid>
+            @foreach (var guide in _guides)
+            {
+                <MudItem xs="12" md="6" lg="4">
+                    <MudCard Elevation="2" Class="h-100 d-flex flex-column">
+                        <MudCardHeader>
+                            <CardHeaderAvatar>
+                                <MudAvatar Color="Color.Secondary">
+                                    <MudIcon Icon="@Icons.Material.Filled.Colorize" />
+                                </MudAvatar>
+                            </CardHeaderAvatar>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.h6">@guide.Stain</MudText>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
+                                    @guide.Fabric
+                                </MudChip>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudCardContent Class="flex-grow-1">
+                            @if (!string.IsNullOrWhiteSpace(guide.Products))
+                            {
+                                <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="mb-1">
+                                    @(L.IsFrench ? "Produits conseillés :" : "Recommended products:")
+                                </MudText>
+                                <MudText Typo="Typo.body2" Class="mb-3">
+                                    @guide.Products
+                                </MudText>
+                            }
+
+                            <MudText Typo="Typo.subtitle2" Class="mb-1">
+                                @(L.IsFrench ? "Procédure à suivre :" : "Steps to follow:")
+                            </MudText>
+                            <MudList T="string" Dense="true">
+                                @foreach (var step in guide.Steps)
+                                {
+                                    <MudListItem Icon="@Icons.Material.Filled.CheckCircleOutline" IconColor="Color.Success">
+                                        @step
+                                    </MudListItem>
+                                }
+                            </MudList>
+
+                            @if (!string.IsNullOrWhiteSpace(guide.Warning))
+                            {
+                                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                                    <strong>@(L.IsFrench ? "Attention :" : "Warning:")</strong> @guide.Warning
+                                </MudAlert>
+                            }
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+}
+
+@code {
+    private List<StainGuideDto> _guides = new();
+    private bool _loading = true;
+    private string? _searchQuery;
+    private string? _fabricFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleStateChanged;
+        Session.OnChange += HandleSessionChanged;
+        if (Session.IsAuthenticated)
+        {
+            await SearchAsync();
+        }
+        else
+        {
+            _loading = false;
+        }
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async void HandleSessionChanged()
+    {
+        if (Session.IsAuthenticated)
+        {
+            await InvokeAsync(SearchAsync);
+        }
+        else
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        L.OnChange -= HandleStateChanged;
+        Session.OnChange -= HandleSessionChanged;
+    }
+
+    private async Task SearchAsync()
+    {
+        if (!Session.IsAuthenticated) return;
+        _loading = true;
+        var res = await Api.SearchStainGuideAsync(_searchQuery, _fabricFilter);
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _guides = res.Data.ToList();
+        }
+        else
+        {
+            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur lors du chargement des fiches" : "Failed to load stain guides"), Severity.Error);
+        }
+        _loading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+}

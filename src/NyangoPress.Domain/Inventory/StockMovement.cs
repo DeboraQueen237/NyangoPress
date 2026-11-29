@@ -2,6 +2,7 @@ using NyangoPress.Domain.Common;
 
 namespace NyangoPress.Domain.Inventory;
 
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
 public enum StockMovementType
 {
     Entry = 0,             // entrée manuelle

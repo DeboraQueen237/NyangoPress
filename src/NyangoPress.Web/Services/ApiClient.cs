@@ -7,7 +7,10 @@ using NyangoPress.Shared.Auctions;
 using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Customers;
 using NyangoPress.Shared.Delivery;
+using NyangoPress.Shared.Inventory;
+using NyangoPress.Shared.Knowledge;
 using NyangoPress.Shared.Orders;
+using NyangoPress.Shared.Suppliers;
 using NyangoPress.Shared.Tracking;
 
 namespace NyangoPress.Web.Services;
@@ -386,4 +389,70 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
 
     public Task<ApiCallResult<AuctionLotDto>> AwardAuctionLotAsync(Guid lotId, AwardAuctionLotRequest request)
         => SendAsync<AuctionLotDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/auctions/lots/{lotId}/award") { Content = ToJson(request) });
+
+    // Stocks & Products
+    public Task<ApiCallResult<IReadOnlyList<ProductStockDto>>> GetStockProductsAsync(bool belowThreshold = false)
+        => SendAsync<IReadOnlyList<ProductStockDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/stock/products?belowThreshold={belowThreshold}"));
+
+    public Task<ApiCallResult<ProductStockDto>> GetProductAsync(Guid id)
+        => SendAsync<ProductStockDto>(new HttpRequestMessage(HttpMethod.Get, $"/api/stock/products/{id}"));
+
+    public Task<ApiCallResult<ProductStockDto>> CreateProductAsync(CreateProductRequest request)
+        => SendAsync<ProductStockDto>(new HttpRequestMessage(HttpMethod.Post, "/api/stock/products") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<IReadOnlyList<StockMovementDto>>> GetProductMovementsAsync(Guid productId)
+        => SendAsync<IReadOnlyList<StockMovementDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/stock/products/{productId}/movements"));
+
+    public Task<ApiCallResult<StockMovementDto>> RecordStockMovementAsync(Guid productId, RecordMovementRequest request)
+        => SendAsync<StockMovementDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/stock/products/{productId}/movements") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<decimal>> GetStockValueAsync()
+        => SendAsync<decimal>(new HttpRequestMessage(HttpMethod.Get, "/api/stock/value"));
+
+    // Suppliers & Purchase Orders
+    public Task<ApiCallResult<IReadOnlyList<SupplierDto>>> GetSuppliersAsync(bool includeInactive = false)
+        => SendAsync<IReadOnlyList<SupplierDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/suppliers?includeInactive={includeInactive}"));
+
+    public Task<ApiCallResult<SupplierDto>> CreateSupplierAsync(SaveSupplierRequest request)
+        => SendAsync<SupplierDto>(new HttpRequestMessage(HttpMethod.Post, "/api/suppliers") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<SupplierDto>> UpdateSupplierAsync(Guid id, SaveSupplierRequest request)
+        => SendAsync<SupplierDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/suppliers/{id}") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<IReadOnlyList<PurchaseOrderDto>>> GetPurchaseOrdersAsync(PurchaseOrderStatusDto? status = null)
+    {
+        var url = status.HasValue ? $"/api/purchase-orders?status={status}" : "/api/purchase-orders";
+        return SendAsync<IReadOnlyList<PurchaseOrderDto>>(new HttpRequestMessage(HttpMethod.Get, url));
+    }
+
+    public Task<ApiCallResult<PurchaseOrderDto>> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest request)
+        => SendAsync<PurchaseOrderDto>(new HttpRequestMessage(HttpMethod.Post, "/api/purchase-orders") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<bool>> SendPurchaseOrderAsync(Guid id)
+        => SendAsync<bool>(new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{id}/send"));
+
+    public Task<ApiCallResult<PurchaseOrderDto>> ReceivePurchaseOrderAsync(Guid id, ReceivePurchaseOrderRequest request)
+        => SendAsync<PurchaseOrderDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{id}/receive") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<bool>> CancelPurchaseOrderAsync(Guid id, CancelPurchaseOrderRequest request)
+        => SendAsync<bool>(new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{id}/cancel") { Content = ToJson(request) });
+
+    // Stain Guide (Détachage)
+    public Task<ApiCallResult<IReadOnlyList<StainGuideDto>>> SearchStainGuideAsync(string? query = null, string? fabric = null)
+    {
+        var url = QueryHelpers.AddQueryString("/api/stain-guide", new Dictionary<string, string?>
+        {
+            ["q"] = query,
+            ["fabric"] = fabric
+        });
+        return SendAsync<IReadOnlyList<StainGuideDto>>(new HttpRequestMessage(HttpMethod.Get, url));
+    }
+
+    public Task<ApiCallResult<StainGuideDto>> SaveStainGuideAsync(Guid? id, SaveStainGuideRequest request)
+    {
+        var msg = id.HasValue
+            ? new HttpRequestMessage(HttpMethod.Put, $"/api/stain-guide/{id}") { Content = ToJson(request) }
+            : new HttpRequestMessage(HttpMethod.Post, "/api/stain-guide") { Content = ToJson(request) };
+        return SendAsync<StainGuideDto>(msg);
+    }
 }

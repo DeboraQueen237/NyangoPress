@@ -57,8 +57,15 @@ public static class NotificationsModule
         // Canaux
         services.AddScoped<INotificationChannelSender, EmailChannel>();
         services.AddScoped<INotificationChannelSender, InAppChannel>();
-        services.AddScoped<INotificationChannelSender>(sp =>
-            new FakeChannel(NotificationChannel.WhatsApp, sp.GetRequiredService<ILogger<FakeChannel>>())); // J3 : WhatsAppChannel
+
+        // WhatsApp : Meta Cloud API si configuré (User Secrets), sinon canal factice.
+        services.Configure<WhatsAppOptions>(configuration.GetSection(WhatsAppOptions.SectionName));
+        if (!string.IsNullOrWhiteSpace(configuration.GetValue<string>("WhatsApp:AccessToken")))
+            services.AddScoped<INotificationChannelSender, WhatsAppChannel>();
+        else
+            services.AddScoped<INotificationChannelSender>(sp =>
+                new FakeChannel(NotificationChannel.WhatsApp, sp.GetRequiredService<ILogger<FakeChannel>>()));
+
         // SMS : Africa's Talking si une clé API est configurée (User Secrets), sinon canal factice.
         services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
         services.AddScoped<SmsDeliveryReports>();
