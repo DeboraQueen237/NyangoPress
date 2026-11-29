@@ -1,0 +1,273 @@
+@page "/campagnes"
+@inject ISnackbar Snackbar
+
+<PageTitle>Messages automatiques</PageTitle>
+
+@* Provisoire : textes à passer dans les ressources FR/EN. *@
+<MudText Typo="Typo.h4" GutterBottom="true">Messages automatiques aux clients</MudText>
+
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+    Mode simulation : aucun message n'est envoyé. L'envoi réel passera par le moteur de notifications,
+    qui respecte les canaux et le consentement de chaque client.
+</MudAlert>
+
+<div class="np-camp">
+    <div>
+        @* ---------- Rappels de retrait ---------- *@
+        <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Rappel de retrait</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                Envoyé automatiquement quand les vêtements sont terminés, tant que la commande n'est pas livrée.
+            </MudText>
+
+            <div class="np-switches">
+                @foreach (var r in _rules)
+                {
+                    var rule = r;
+                    <MudSwitch T="bool" @bind-Value="rule.Enabled" Color="Color.Primary" Label="@rule.Label" />
+                }
+            </div>
+
+            <MudTimePicker Label="Heure d'envoi" @bind-Time="_remindTime" Class="mt-3" />
+
+            <MudTextField @bind-Value="_remindText"
+                          Label="Message"
+                          Lines="4"
+                          Immediate="true"
+                          Variant="Variant.Outlined"
+                          HelperText="Variables : {nom}, {ticket}, {date}"
+                          Class="mt-3" />
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveReminders">
+                Enregistrer les rappels
+            </MudButton>
+        </MudPaper>
+
+        @* ---------- Promotion ---------- *@
+        <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Promotion, publicité ou réduction</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                Seuls les clients qui ont accepté de recevoir des offres sont contactés.
+                Chaque message contient la façon de se désinscrire.
+            </MudText>
+
+            @* TODO : la liste vient des promotions du catalogue (CAT-04, Dev 3). Aucune règle de prix ici. *@
+            <MudSelect T="string" @bind-Value="_promoCode" Label="Promotion à annoncer" Variant="Variant.Outlined" Class="mb-3">
+                @foreach (var p in Promos)
+                {
+                    <MudSelectItem T="string" Value="@p.Code">@p.Code · @p.Label (@p.Reduction)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @* TODO : les segments viennent de la fidélité (Dev 3) et des clients inactifs (Dev 5). *@
+            <MudSelect T="string" @bind-Value="_audience" Label="Destinataires" Variant="Variant.Outlined" Class="mb-3">
+                @foreach (var a in Audiences)
+                {
+                    <MudSelectItem T="string" Value="@a">@a</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudText Typo="Typo.subtitle2">Canaux</MudText>
+            <div class="np-switches mb-3">
+                <MudCheckBox T="bool" @bind-Value="_whatsApp" Label="WhatsApp" />
+                <MudCheckBox T="bool" @bind-Value="_sms" Label="SMS" />
+                <MudCheckBox T="bool" @bind-Value="_email" Label="E-mail" />
+            </div>
+
+            <MudTextField @bind-Value="_promoText"
+                          Label="Message"
+                          Lines="4"
+                          Immediate="true"
+                          Variant="Variant.Outlined"
+                          HelperText="Variables : {nom}, {code}, {reduction}, {date_fin}" />
+
+            <MudSwitch T="bool" @bind-Value="_later" Color="Color.Primary" Label="Programmer l'envoi" Class="mt-3" />
+            @if (_later)
+            {
+                <div class="np-when">
+                    <MudDatePicker Label="Date" @bind-Date="_date" MinDate="DateTime.Today" />
+                    <MudTimePicker Label="Heure" @bind-Time="_time" />
+                </div>
+            }
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+            }
+
+            <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-3" OnClick="SendCampaign">
+                @(_later ? "Programmer la campagne" : "Envoyer la campagne")
+            </MudButton>
+        </MudPaper>
+
+        @* ---------- Campagnes de cette session ---------- *@
+        @if (_campaigns.Count > 0)
+        {
+            <MudPaper Elevation="0" Class="np-stitch pa-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">Campagnes</MudText>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
+                        <tr><th>Promotion</th><th>Destinataires</th><th>Canaux</th><th>Envoi</th><th>Statut</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in _campaigns)
+                        {
+                            <tr><td>@c.Title</td><td>@c.Audience</td><td>@c.Channels</td><td>@c.When</td><td>@c.Status</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        }
+    </div>
+
+    @* ---------- Aperçu ---------- *@
+    <div class="np-camp-side">
+        <MudText Typo="Typo.h6" GutterBottom="true">Aperçu</MudText>
+
+        <MudText Typo="Typo.caption" Color="Color.Secondary">Rappel de retrait</MudText>
+        <div class="np-bubble">@Fill(_remindText)</div>
+
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-4">Promotion</MudText>
+        <div class="np-bubble">@Fill(_promoText)@("\n\n")Répondez STOP pour ne plus recevoir nos offres.</div>
+    </div>
+</div>
+
+@code {
+    private record Promo(string Code, string Label, string Reduction, string EndDate);
+    private record Campaign(string Title, string Audience, string Channels, string When, string Status);
+
+    private class ReminderRule
+    {
+        public required string Label { get; init; }
+        public bool Enabled { get; set; }
+    }
+
+    // Données factices : à remplacer par les promotions du catalogue.
+    private static readonly Promo[] Promos =
+    {
+        new("BIENVENUE10", "Bienvenue", "10 %", "31 décembre"),
+        new("FIDELE15", "Clients fidèles", "15 %", "31 décembre"),
+        new("RETOUR20", "Offre de retour", "20 %", "15 janvier")
+    };
+
+    private static readonly string[] Audiences =
+    {
+        "Clients fidèles (Argent et plus)",
+        "Clients inactifs depuis 30 jours",
+        "Tous les clients qui ont accepté les offres"
+    };
+
+    private readonly List<ReminderRule> _rules = new()
+    {
+        new() { Label = "Dès que les vêtements sont prêts", Enabled = true },
+        new() { Label = "2 jours avant la date de retrait", Enabled = true },
+        new() { Label = "La veille", Enabled = true },
+        new() { Label = "Le jour même", Enabled = true },
+        new() { Label = "Le lendemain de la date prévue", Enabled = true },
+        new() { Label = "7 jours après la date prévue", Enabled = false }
+    };
+
+    private readonly List<Campaign> _campaigns = new();
+
+    private TimeSpan? _remindTime = new(9, 0, 0);
+    private string _remindText =
+        "Bonjour {nom}, vos vêtements (ticket {ticket}) sont prêts. Passez les récupérer avant le {date}. NyangoPress";
+
+    private string? _promoCode = Promos[0].Code;
+    private string? _audience = Audiences[2];
+    private bool _whatsApp = true;
+    private bool _sms;
+    private bool _email;
+    private string _promoText =
+        "Bonjour {nom}, profitez de {reduction} sur votre prochain dépôt avec le code {code}, valable jusqu'au {date_fin}. À bientôt chez NyangoPress !";
+
+    private bool _later;
+    private DateTime? _date;
+    private TimeSpan? _time = new(9, 0, 0);
+    private string? _error;
+
+    private string Fill(string template)
+    {
+        var promo = Promos.FirstOrDefault(p => p.Code == _promoCode) ?? Promos[0];
+        return template
+            .Replace("{nom}", "Marie")
+            .Replace("{ticket}", "NP-000123")
+            .Replace("{date}", "mardi 2 décembre")
+            .Replace("{code}", promo.Code)
+            .Replace("{reduction}", promo.Reduction + " de réduction")
+            .Replace("{date_fin}", promo.EndDate);
+    }
+
+    private void SaveReminders()
+    {
+        if (string.IsNullOrWhiteSpace(_remindText))
+        {
+            Snackbar.Add("Le message du rappel ne peut pas être vide.", Severity.Warning);
+            return;
+        }
+
+        // TODO : enregistrer via l'API des notifications (modèles et règles de rappel, Dev 5).
+        var active = _rules.Count(r => r.Enabled);
+        Snackbar.Add($"Rappels enregistrés ({active} actifs). Simulation : rien n'est envoyé.", Severity.Success);
+    }
+
+    private void SendCampaign()
+    {
+        _error = null;
+
+        var promo = Promos.FirstOrDefault(p => p.Code == _promoCode);
+        if (promo is null)
+        {
+            _error = "Choisis la promotion à annoncer.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_audience))
+        {
+            _error = "Choisis les destinataires.";
+            return;
+        }
+
+        if (!_whatsApp && !_sms && !_email)
+        {
+            _error = "Choisis au moins un canal.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_promoText))
+        {
+            _error = "Le message ne peut pas être vide.";
+            return;
+        }
+
+        var when = "Maintenant";
+        if (_later)
+        {
+            if (_date is null || _time is null)
+            {
+                _error = "Choisis la date et l'heure d'envoi.";
+                return;
+            }
+
+            var at = _date.Value.Date + _time.Value;
+            if (at <= DateTime.Now)
+            {
+                _error = "La date d'envoi est déjà passée.";
+                return;
+            }
+
+            when = at.ToString("dd/MM/yyyy HH:mm");
+        }
+
+        var channels = string.Join(", ", new[]
+        {
+            _whatsApp ? "WhatsApp" : null,
+            _sms ? "SMS" : null,
+            _email ? "E-mail" : null
+        }.Where(c => c is not null));
+
+        // TODO : appeler le moteur de notifications (INotificationService / API Dev 5) avec le consentement du client.
+        _campaigns.Insert(0, new Campaign(promo.Label, _audience, channels, when, _later ? "Planifiée" : "Envoyée (simulation)"));
+        Snackbar.Add("Simulation : aucun message n'est réellement envoyé.", Severity.Info);
+    }
+}
