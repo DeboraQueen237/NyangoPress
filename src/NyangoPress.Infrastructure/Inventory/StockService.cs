@@ -15,7 +15,7 @@ namespace NyangoPress.Infrastructure.Inventory;
 /// Erreurs levées : KeyNotFoundException (introuvable), ArgumentException (saisie invalide),
 /// InvalidOperationException (règle métier : stock insuffisant, SKU déjà pris...).
 /// </summary>
-public sealed class StockService(AppDbContext db, IOperatorContext operatorContext, ILogger<StockService> logger)
+public sealed class StockService(AppDbContext db, IOperatorContext operatorContext, IStockAlertNotifier alerts, ILogger<StockService> logger)
     : IStockService, IProductService
 {
     /// <summary>Si quelqu'un a modifié le même produit entre-temps, on recharge et on réessaie (2 fois max).</summary>
@@ -82,6 +82,8 @@ public sealed class StockService(AppDbContext db, IOperatorContext operatorConte
             if (!product.IsActive)
                 throw new InvalidOperationException($"Le produit {product.Name} est désactivé.");
 
+            var wasBelow = product.IsBelowThreshold;
+            var wasOut = product.QuantityOnHand <= 0;
             var movement = product.ApplyMovement(command.Type, delta, userId, reason);
             db.Set<StockMovement>().Add(movement);
 
@@ -96,9 +98,9 @@ public sealed class StockService(AppDbContext db, IOperatorContext operatorConte
                 continue;
             }
 
-            if (product.IsBelowThreshold)
-                logger.LogInformation("Stock bas pour {Product} : {Quantity} {Unit}.", product.Name, product.QuantityOnHand, product.Unit);
-            // J4 : publier l'événement StockBelowThreshold (alerte au manager) ici.
+            var nowOut = product.QuantityOnHand <= 0;
+            if ((!wasBelow && product.IsBelowThreshold) || (!wasOut && nowOut))
+                await AlertManagersAsync(product, movement.Id, ct);
 
             return new StockMovementDto(movement.Id, product.Id, product.Name, movement.Type, movement.Quantity,
                 movement.QuantityAfter, movement.PerformedByUserId, movement.Reason, movement.OccurredAt);
@@ -124,6 +126,19 @@ public sealed class StockService(AppDbContext db, IOperatorContext operatorConte
                 "Une réception se fait depuis le bon de commande (POST /api/purchase-orders/{id}/receive).", nameof(type)),
             _ => throw new ArgumentException("Type de mouvement inconnu.", nameof(type))
         };
+    }
+
+    /// <summary>Le mouvement est déjà enregistré : un souci d'alerte ne doit pas le faire échouer.</summary>
+    private async Task AlertManagersAsync(Product product, Guid movementId, CancellationToken ct)
+    {
+        try
+        {
+            await alerts.NotifyAsync(product, movementId.ToString("N"), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Alerte stock non envoyée pour {Product} (le rappel du matin la renverra).", product.Name);
+        }
     }
 
     // ---------- Catalogue ----------
