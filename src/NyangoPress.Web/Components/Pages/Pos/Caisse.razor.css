@@ -5,6 +5,82 @@
     align-items: start;
 }
 
+/* ---------- Recherche + bouton photo ---------- */
+.np-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.np-search {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+.np-photo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1.5px solid var(--mud-palette-primary);
+    border-radius: 8px;
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.np-photo-btn:hover {
+    background: var(--np-weave);
+}
+
+.np-photo-btn:focus-within {
+    outline: 3px solid var(--np-aqua);
+    outline-offset: 2px;
+}
+
+/* ---------- Panneau de suggestions ---------- */
+.np-photo-panel {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding: 16px;
+    border-radius: var(--np-radius);
+    background: var(--mud-palette-surface);
+    box-shadow: var(--np-shadow);
+}
+
+.np-photo-thumb {
+    width: 96px;
+    height: 96px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex: none;
+}
+
+.np-photo-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.np-photo-wait {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.np-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* ---------- Catégories et grille ---------- */
 .np-chips {
     display: flex;
     flex-wrap: wrap;
@@ -16,6 +92,16 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 16px;
+}
+
+/* L'habit confirmé par le caissier ressort en or */
+.np-tile {
+    border-radius: var(--np-radius);
+}
+
+.np-tile.is-suggested {
+    outline: 3px solid var(--np-gold);
+    outline-offset: 3px;
 }
 
 .np-garment-head {
@@ -66,6 +152,7 @@
     font-size: 1.25rem;
 }
 
+/* ---------- Récapitulatif ---------- */
 .np-recap {
     position: sticky;
     top: 80px;
@@ -104,5 +191,11 @@
 
     .np-recap {
         position: static;
+    }
+}
+
+@media (max-width: 479px) {
+    .np-photo-panel {
+        flex-wrap: wrap;
     }
 }

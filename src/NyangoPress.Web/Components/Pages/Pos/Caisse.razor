@@ -1,22 +1,81 @@
 @page "/caisse"
-@implements IDisposable
+@using Microsoft.AspNetCore.Components.Forms
 @inject ISnackbar Snackbar
-@inject LanguageService L
+@inject IGarmentRecognizer Recognizer
+@inject ILogger<Caisse> Logger
 
-<PageTitle>@L.T("Nav.PosShort")</PageTitle>
+<PageTitle>Caisse</PageTitle>
 
-<MudText Typo="Typo.h4" GutterBottom="true">@L.T("Nav.NewOrder")</MudText>
+@* Provisoire : textes à passer dans les ressources FR/EN. *@
+<MudText Typo="Typo.h4" GutterBottom="true">Nouveau dépôt</MudText>
 
 <div class="np-pos">
     <div>
-        <MudTextField @bind-Value="_search"
-                      Immediate="true"
-                      Placeholder="@L.T("Common.Search")"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense"
-                      Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search"
-                      Class="mb-3" />
+        <div class="np-toolbar">
+            <div class="np-search">
+                <MudTextField @bind-Value="_search"
+                              Immediate="true"
+                              Placeholder="Rechercher un habit"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              FullWidth="true"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" />
+            </div>
+            <label class="np-photo-btn">
+                <MudIcon Icon="@Icons.Material.Filled.PhotoCamera" Size="Size.Small" />
+                <span>Reconnaître par photo</span>
+                <InputFile OnChange="OnPhoto" accept="image/*" capture="environment" hidden />
+            </label>
+        </div>
+
+        @if (_panelOpen)
+        {
+            <div class="np-photo-panel np-stitch">
+                @if (_photoUrl is not null)
+                {
+                    <img class="np-photo-thumb" src="@_photoUrl" alt="Photo de l'habit" />
+                }
+                <div class="np-photo-body">
+                    @if (_recognizing)
+                    {
+                        <div class="np-photo-wait">
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                            <span>Analyse en cours…</span>
+                        </div>
+                    }
+                    else if (_photoError is not null)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error">@_photoError</MudText>
+                    }
+                    else if (_suggestions is { Count: > 0 })
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mb-2">Cet habit ressemble à :</MudText>
+                        <div class="np-suggestions">
+                            @for (var i = 0; i < _suggestions.Count; i++)
+                            {
+                                var suggestion = _suggestions[i];
+                                var name = Find(suggestion.GarmentId)?.Name ?? suggestion.GarmentId;
+                                <MudButton Size="Size.Small"
+                                           Variant="@(i == 0 ? Variant.Filled : Variant.Outlined)"
+                                           Color="Color.Primary"
+                                           OnClick="() => PickSuggestion(suggestion)">
+                                    @name · @suggestion.Confidence.ToString("P0")
+                                </MudButton>
+                            }
+                        </div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                            Le caissier confirme toujours le choix.@(Recognizer.IsSimulation ? " Mode simulation : la reconnaissance réelle viendra du serveur." : "")
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Aucune suggestion. Choisis l'habit à la main.</MudText>
+                    }
+                </div>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="ClosePanel" />
+            </div>
+        }
 
         <div class="np-chips">
             @foreach (var c in FakeGarments.Categories)
@@ -33,49 +92,51 @@
             @foreach (var g in Filtered())
             {
                 var garment = g;
-                <MudPaper Elevation="0" Class="np-garment np-stitch pa-4">
-                    <div class="np-garment-head">
-                        <span class="np-service-icon"><MudIcon Icon="@garment.Icon" /></span>
-                        <MudText Typo="Typo.subtitle1">@garment.Name</MudText>
-                    </div>
+                <div class="np-tile @(garment.Id == _highlightId ? "is-suggested" : "")">
+                    <MudPaper Elevation="0" Class="np-garment np-stitch pa-4">
+                        <div class="np-garment-head">
+                            <span class="np-service-icon"><MudIcon Icon="@garment.Icon" /></span>
+                            <MudText Typo="Typo.subtitle1">@garment.Name</MudText>
+                        </div>
 
-                    <div class="np-sizes">
-                        @foreach (var s in garment.Sizes)
-                        {
-                            var size = s;
-                            <button type="button"
-                                    class="np-size @(SizeOf(garment) == size ? "is-on" : "")"
-                                    @onclick="() => SetSize(garment, size)">@size</button>
-                        }
-                    </div>
+                        <div class="np-sizes">
+                            @foreach (var s in garment.Sizes)
+                            {
+                                var size = s;
+                                <button type="button"
+                                        class="np-size @(SizeOf(garment) == size ? "is-on" : "")"
+                                        @onclick="() => SetSize(garment, size)">@size</button>
+                            }
+                        </div>
 
-                    <div class="np-counter">
-                        <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="Size.Small"
-                                       Disabled="@(QtyOf(garment) <= 1)"
-                                       OnClick="() => Change(garment, -1)" />
-                        <span class="np-qty">@QtyOf(garment)</span>
-                        <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small"
-                                       OnClick="() => Change(garment, 1)" />
-                    </div>
+                        <div class="np-counter">
+                            <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="Size.Small"
+                                           Disabled="@(QtyOf(garment) <= 1)"
+                                           OnClick="() => Change(garment, -1)" />
+                            <span class="np-qty">@QtyOf(garment)</span>
+                            <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small"
+                                           OnClick="() => Change(garment, 1)" />
+                        </div>
 
-                    <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
-                               OnClick="() => Add(garment)">@(L.IsFrench ? "Ajouter" : "Add")</MudButton>
-                </MudPaper>
+                        <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
+                                   OnClick="() => Add(garment)">Ajouter</MudButton>
+                    </MudPaper>
+                </div>
             }
         </div>
 
         @if (!Filtered().Any())
         {
-            <MudText Color="Color.Secondary">@L.T("Common.Empty")</MudText>
+            <MudText Color="Color.Secondary">Aucun habit ne correspond à la recherche.</MudText>
         }
     </div>
 
     <MudPaper Elevation="1" Class="np-recap np-stitch pa-4">
-        <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Récapitulatif" : "Summary")</MudText>
+        <MudText Typo="Typo.h6" GutterBottom="true">Récapitulatif</MudText>
 
         @if (_lines.Count == 0)
         {
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Common.Empty")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Aucun article pour l'instant.</MudText>
         }
         else
         {
@@ -89,24 +150,24 @@
                     </div>
                     <div class="np-line-qty">× @line.Qty</div>
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
-                                   OnClick="() => Remove(line)" aria-label="@L.T("Common.Delete")" />
+                                   OnClick="() => Remove(line)" />
                 </div>
             }
 
             <MudDivider Class="my-3" />
-            <div class="np-total"><span>@L.T("Orders.Items")</span><strong>@TotalItems</strong></div>
-            <div class="np-total"><span>Total</span><span>@(L.IsFrench ? "Calculé par le serveur" : "Calculated by server")</span></div>
+            <div class="np-total"><span>Articles</span><strong>@TotalItems</strong></div>
+            @* TODO : afficher le total renvoyé par IPricingService (Dev 3). Aucun calcul de prix ici. *@
+            <div class="np-total"><span>Total</span><span>Calculé par le serveur</span></div>
 
             <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-2"
-                       Href="/orders/new">@(L.IsFrench ? "Continuer : caisse complète" : "Continue: full POS wizard")</MudButton>
+                       OnClick="Next">Continuer : photos et défauts</MudButton>
         }
     </MudPaper>
 </div>
 
 @code {
-    protected override void OnInitialized() => L.OnChange += HandleLang;
-    private void HandleLang() => InvokeAsync(StateHasChanged);
-    public void Dispose() => L.OnChange -= HandleLang;
+    private const long MaxPhotoBytes = 2 * 1024 * 1024;
+
     private class Line
     {
         public required GarmentType Type { get; init; }
@@ -121,6 +182,14 @@
     private string _search = "";
     private string _category = FakeGarments.AllCategories;
 
+    // Reconnaissance par photo
+    private bool _panelOpen;
+    private bool _recognizing;
+    private string? _photoUrl;
+    private string? _photoError;
+    private string? _highlightId;
+    private IReadOnlyList<GarmentSuggestion>? _suggestions;
+
     private int TotalItems => _lines.Sum(l => l.Qty);
 
     private IEnumerable<GarmentType> Filtered() =>
@@ -128,6 +197,8 @@
             (_category == FakeGarments.AllCategories || g.Category == _category) &&
             (string.IsNullOrWhiteSpace(_search) ||
              g.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private static GarmentType? Find(string id) => FakeGarments.All.FirstOrDefault(g => g.Id == id);
 
     // Taille par défaut : la plus courante (M) si elle existe, sinon la première.
     private string SizeOf(GarmentType g) =>
@@ -159,4 +230,65 @@
 
     private void Next() =>
         Snackbar.Add("Étape suivante : photos et défauts de chaque article (à venir).", Severity.Info);
+
+    private async Task OnPhoto(InputFileChangeEventArgs e)
+    {
+        _panelOpen = true;
+        _recognizing = true;
+        _photoError = null;
+        _suggestions = null;
+        _photoUrl = null;
+
+        try
+        {
+            var file = e.File;
+            if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                _photoError = "Le fichier choisi n'est pas une image.";
+                return;
+            }
+
+            // Réduit la photo (taille et poids) avant l'analyse.
+            var resized = await file.RequestImageFileAsync("image/jpeg", 800, 800);
+            await using var stream = resized.OpenReadStream(MaxPhotoBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+
+            _photoUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(bytes)}";
+            _suggestions = await Recognizer.RecognizeAsync(bytes, "image/jpeg");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Échec de la reconnaissance d'un vêtement par photo");
+            _photoError = "La photo n'a pas pu être analysée. Choisis l'habit à la main.";
+        }
+        finally
+        {
+            _recognizing = false;
+        }
+    }
+
+    // Le caissier confirme : on filtre la grille sur l'habit choisi et on le met en évidence.
+    private void PickSuggestion(GarmentSuggestion suggestion)
+    {
+        var garment = Find(suggestion.GarmentId);
+        if (garment is null)
+        {
+            return;
+        }
+
+        _category = FakeGarments.AllCategories;
+        _search = garment.Name;
+        _highlightId = garment.Id;
+        ClosePanel();
+    }
+
+    private void ClosePanel()
+    {
+        _panelOpen = false;
+        _photoUrl = null;
+        _photoError = null;
+        _suggestions = null;
+    }
 }
