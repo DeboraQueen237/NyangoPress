@@ -6,6 +6,7 @@ using NyangoPress.Web.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddMudServices();
+builder.Services.AddPosModule();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
