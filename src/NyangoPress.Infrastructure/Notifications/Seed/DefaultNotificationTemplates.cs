@@ -120,6 +120,11 @@ public static class DefaultNotificationTemplates
             "Rupture de stock : {{ProductName}} est épuisé. Pensez à passer commande.",
             "Out of stock: {{ProductName}} has run out. Please place an order."),
 
+        new(NotificationTemplateKeys.EquipmentMaintenanceDue,
+            "Maintenance à prévoir : {{EquipmentName}}", "Maintenance due: {{EquipmentName}}",
+            "Maintenance à prévoir : {{EquipmentName}}, échéance le {{DueDate}}. Pensez à planifier l'intervention.",
+            "Maintenance due: {{EquipmentName}}, due on {{DueDate}}. Please schedule the service."),
+
         new(NotificationTemplateKeys.PurchaseOrderSent,
             "Bon de commande {{PurchaseOrderNumber}} — NyangoPress", "Purchase order {{PurchaseOrderNumber}} — NyangoPress",
             "Bonjour {{SupplierName}}, voici notre bon de commande {{PurchaseOrderNumber}} :\n{{Lines}}\nTotal : {{Total}}. Livraison souhaitée le {{ExpectedDate}}. Merci.",

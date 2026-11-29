@@ -4,11 +4,19 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using NyangoPress.Application.Equipment;
+using NyangoPress.Application.Forecasting;
+using NyangoPress.Application.Imports;
 using NyangoPress.Application.Inventory;
+using NyangoPress.Application.Knowledge;
 using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Notifications;
 using NyangoPress.Application.Suppliers;
+using NyangoPress.Infrastructure.Equipment;
+using NyangoPress.Infrastructure.Forecasting;
+using NyangoPress.Infrastructure.Imports;
 using NyangoPress.Infrastructure.Inventory;
+using NyangoPress.Infrastructure.Knowledge;
 using NyangoPress.Infrastructure.Jobs;
 using NyangoPress.Infrastructure.Suppliers;
 using NyangoPress.Infrastructure.Notifications.Channels;
@@ -30,6 +38,8 @@ public static class NotificationsModule
         services.AddSingleton<ITemplateRenderer, TemplateRenderer>();
         // Préférences réelles des clients (ContactPreference, Dev 2).
         services.TryAddScoped<IContactPreferenceProvider, CustomerContactPreferenceProvider>();
+        // Temps réel : remplacé par l'implémentation SignalR de l'Api (sinon, aucun push).
+        services.TryAddSingleton<IInAppPushNotifier, NoInAppPushNotifier>();
 
         if (configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
@@ -99,6 +109,18 @@ public static class NotificationsModule
 
         services.AddScoped<ISupplierService, SupplierService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+
+        // J5-J7 : réappro, inventaires, import CSV, équipements, détachage, prévision, relances.
+        services.AddScoped<ManagerDirectory>();
+        services.AddScoped<IReorderService, ReorderService>();
+        services.AddScoped<IInventorySessionService, InventorySessionService>();
+        services.AddScoped<IProductImportService, ProductCsvImporter>();
+        services.AddScoped<IEquipmentService, EquipmentService>();
+        services.AddScoped<IStainGuideService, StainGuideService>();
+        services.AddScoped<IAffluenceForecastService, AffluenceForecastService>();
+        services.AddScoped<EquipmentMaintenanceJob>();
+        services.AddScoped<InactiveCustomersJob>();
+        services.AddHostedService<KnowledgeStartup>(); // fiches de détachage par défaut si la table est vide
         return services;
     }
 }

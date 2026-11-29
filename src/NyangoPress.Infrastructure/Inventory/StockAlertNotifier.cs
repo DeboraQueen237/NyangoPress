@@ -1,11 +1,9 @@
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NyangoPress.Application.Common;
 using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Inventory;
 using NyangoPress.Domain.Notifications;
-using NyangoPress.Infrastructure.Persistence;
 
 namespace NyangoPress.Infrastructure.Inventory;
 
@@ -19,13 +17,13 @@ public interface IStockAlertNotifier
     Task<int> NotifyAsync(Product product, string occasion, CancellationToken ct);
 }
 
-public sealed class StockAlertNotifier(AppDbContext db, INotificationService notifications, ILogger<StockAlertNotifier> logger)
+public sealed class StockAlertNotifier(ManagerDirectory directory, INotificationService notifications, ILogger<StockAlertNotifier> logger)
     : IStockAlertNotifier
 {
     public async Task<int> NotifyAsync(Product product, string occasion, CancellationToken ct)
     {
         var isOut = product.QuantityOnHand <= 0;
-        var managers = await ManagersAsync(ct);
+        var managers = await directory.GetAsync(Policies.ManageStock, ct);
         if (managers.Count == 0)
         {
             logger.LogWarning("Alerte stock pour {Product} : aucun manager actif à prévenir.", product.Name);
@@ -55,20 +53,5 @@ public sealed class StockAlertNotifier(AppDbContext db, INotificationService not
             if (receipt.Queued) sent++;
         }
         return sent;
-    }
-
-    private sealed record Manager(Guid Id, string Name, string? Email);
-
-    private async Task<List<Manager>> ManagersAsync(CancellationToken ct)
-    {
-        var roles = Policies.RolesByPolicy[Policies.ManageStock].ToList();
-        return await (
-                from u in db.Users
-                join ur in db.UserRoles on u.Id equals ur.UserId
-                join r in db.Roles on ur.RoleId equals r.Id
-                where u.IsActive && r.Name != null && roles.Contains(r.Name)
-                select new Manager(u.Id, u.FullName, u.Email))
-            .Distinct()
-            .ToListAsync(ct);
     }
 }

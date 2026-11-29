@@ -43,7 +43,22 @@
 
 Codes d'erreur : 400 saisie invalide, 404 introuvable, 409 règle métier (stock insuffisant, statut incompatible, référence déjà prise).
 
+## Outils J5-J7
+
+| Route | Droit | Rôle |
+|---|---|---|
+| `GET /api/stock/reorder-suggestions` | ManageStock | Produits à recommander. Quantité = max(QuantiteReappro, 2 × seuil − stock) − déjà en commande ; 0 si stock + en commande > seuil |
+| `POST /api/stock/reorder-suggestions/purchase-orders` | ManageSuppliers | Un bon de commande **brouillon** par fournisseur par défaut |
+| `GET/POST /api/stock/inventories`, `PUT …/{id}/counts`, `POST …/{id}/validate`, `POST …/{id}/cancel` | ManageStock | Inventaire physique : une session ouverte à la fois ; la validation crée des mouvements `InventoryCount` pour chaque écart |
+| `POST /api/stock/products/import?dryRun=true` | ManageStock | Import CSV (champ `file`, 2 Mo max, tout ou rien). Modèle : `GET /api/stock/products/import/template` |
+| `/api/equipment` (CRUD), `POST /api/equipment/{id}/maintenances`, `GET /api/equipment/maintenance-due?withinDays=7` | ManageStock | Équipements et entretiens |
+| `GET /api/stain-guide?q=&fabric=` (StockOutflow), `POST/PUT` (ManageStock) | — | Assistant détachage (14 fiches par défaut, ajoutées au démarrage si la table est vide) |
+| `GET /api/forecast/affluence?days=14` | ManageStock | Prévision des retraits par jour (Calme / Normal / Chargé) |
+
+### Format du CSV d'import
+
+`Nom;Reference;Unite;Seuil;QuantiteReappro;CoutUnitaire;StockInitial;Fournisseur` — séparateur `;` ou `,`, accents et majuscules ignorés dans les en-têtes, nombres « 2 500,50 » ou « 2500.50 ». `Fournisseur` = nom exact d'un fournisseur actif. Réponse 200 si tout est bon, 422 avec la liste des erreurs (ligne, colonne, message) sinon.
+
 ## À venir
 
 - J3 bis : PDF du bon de commande (dès que `IDocumentService` de Dev 3 est disponible).
-- J4 : alerte « stock bas » / « rupture » au manager (événement `StockBelowThreshold`), suggestions de réapprovisionnement.

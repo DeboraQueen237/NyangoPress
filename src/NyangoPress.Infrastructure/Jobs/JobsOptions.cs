@@ -31,4 +31,11 @@ public sealed class JobsOptions
     /// <summary>Jour du dernier avis, et délai annoncé avant que les articles soient déclarés non réclamés.</summary>
     public int AbandonmentFinalNoticeDay { get; set; } = 60;
     public int AbandonmentDeadlineDays { get; set; } = 90;
+
+    /// <summary>Client « inactif » : pas de visite depuis ce nombre de jours (relance marketing).</summary>
+    public int InactiveCustomerDays { get; set; } = 60;
+    /// <summary>Au-delà, on ne relance plus (client perdu, éviter le spam).</summary>
+    public int InactiveCustomerMaxDays { get; set; } = 365;
+    /// <summary>Nombre maximum de relances par exécution.</summary>
+    public int InactiveCustomerBatchSize { get; set; } = 200;
 }

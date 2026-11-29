@@ -10,6 +10,8 @@ Actives seulement avec le moteur réel (`Notifications:UseFake = false`).
 | `orders-pickup-reminders` | PickupReminderJob | 9 h | Rappels J-2, J-1, jour J avant la fin de la garde gratuite (7 jours) |
 | `orders-abandoned` | AbandonedOrdersJob | 10 h | Relances J+14, J+30, dernier avis J+60 (date limite J+90) — RG-06 |
 | `stock-low-daily` | LowStockJob | 8 h | Rappel aux managers des produits encore sous le seuil |
+| `equipment-maintenance` | EquipmentMaintenanceJob | 8 h 15 | Alerte les managers des entretiens dus dans les 3 jours ou en retard |
+| `customers-inactive` | InactiveCustomersJob | lundi 10 h | « Vous nous manquez » aux clients sans visite depuis 60 jours (consentement marketing requis, 1 fois par trimestre max.) |
 
 Alerte stock immédiate : envoyée par `StockService` dès qu'un mouvement fait passer un produit sous son seuil ou à zéro.
 

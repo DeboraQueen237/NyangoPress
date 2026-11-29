@@ -44,6 +44,10 @@ public sealed class NotificationsStartup(
                 j => j.RunAsync(CancellationToken.None), "0 10 * * *", local);
             recurringJobs.AddOrUpdate<LowStockJob>("stock-low-daily",
                 j => j.RunAsync(CancellationToken.None), "0 8 * * *", local);
+            recurringJobs.AddOrUpdate<EquipmentMaintenanceJob>("equipment-maintenance",
+                j => j.RunAsync(CancellationToken.None), "15 8 * * *", local);
+            recurringJobs.AddOrUpdate<InactiveCustomersJob>("customers-inactive",
+                j => j.RunAsync(CancellationToken.None), "0 10 * * 1", local); // lundi 10 h
         }
         catch (Exception ex)
         {
