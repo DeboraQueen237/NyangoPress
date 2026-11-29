@@ -27,6 +27,9 @@ public static class NotificationsEndpoints
         group.MapGet("/messages", GetMessagesAsync)
             .WithSummary("Derniers messages de la table d'envoi (journal simplifié).");
 
+        group.MapPost("/messages/{id:guid}/resend", ResendAsync)
+            .WithSummary("Relance manuelle d'un message en échec : il repart dans la file (nouvelles tentatives comprises).");
+
         if (!app.Configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
             app.MapSmsWebhook();
@@ -77,6 +80,23 @@ public static class NotificationsEndpoints
         return receipt.Queued
             ? Results.Accepted(value: receipt)
             : Results.Problem("Aucun canal utilisable pour ce destinataire.", statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static async Task<IResult> ResendAsync(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var message = await db.Set<NotificationMessage>().IgnoreQueryFilters().FirstOrDefaultAsync(m => m.Id == id, ct);
+        if (message is null) return Results.NotFound();
+        if (message.Status != NotificationStatus.Failed)
+            return Results.Problem("Seul un message en échec peut être relancé.", statusCode: StatusCodes.Status409Conflict);
+
+        message.Status = NotificationStatus.Pending;
+        message.AttemptCount = 0;
+        message.NextAttemptAt = DateTimeOffset.UtcNow;
+        message.LastError = null;
+        await db.SaveChangesAsync(ct);
+
+        // L'OutboxProcessor (chaque minute) le reprend : historique des tentatives conservé.
+        return Results.Accepted(value: new { message.Id, message.Status });
     }
 
     private static async Task<IResult> GetMessagesAsync(AppDbContext db, NotificationStatus? status, int? take, CancellationToken ct)

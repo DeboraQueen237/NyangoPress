@@ -1,3 +1,4 @@
+using NyangoPress.Infrastructure.Jobs;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ namespace NyangoPress.Infrastructure.Notifications;
 public sealed class NotificationsStartup(
     IServiceScopeFactory scopes,
     IRecurringJobManager recurringJobs,
+    JobClock clock,
     ILogger<NotificationsStartup> logger) : IHostedService
 {
     public const string OutboxJobId = "notifications-outbox";
@@ -31,10 +33,25 @@ public sealed class NotificationsStartup(
                 p => p.ProcessPendingAsync(CancellationToken.None),
                 Cron.Minutely(),
                 new RecurringJobOptions());
+
+            // Tâches de Dev 5 (J4). Heures exprimées dans le fuseau de Jobs:TimeZone (Cameroun par défaut).
+            var local = new RecurringJobOptions { TimeZone = clock.Zone };
+            recurringJobs.AddOrUpdate<PickupReminderJob>("orders-ready-notices",
+                j => j.SendReadyNoticesAsync(CancellationToken.None), "*/5 * * * *", local);
+            recurringJobs.AddOrUpdate<PickupReminderJob>("orders-pickup-reminders",
+                j => j.SendPickupRemindersAsync(CancellationToken.None), "0 9 * * *", local);
+            recurringJobs.AddOrUpdate<AbandonedOrdersJob>("orders-abandoned",
+                j => j.RunAsync(CancellationToken.None), "0 10 * * *", local);
+            recurringJobs.AddOrUpdate<LowStockJob>("stock-low-daily",
+                j => j.RunAsync(CancellationToken.None), "0 8 * * *", local);
+            recurringJobs.AddOrUpdate<EquipmentMaintenanceJob>("equipment-maintenance",
+                j => j.RunAsync(CancellationToken.None), "15 8 * * *", local);
+            recurringJobs.AddOrUpdate<InactiveCustomersJob>("customers-inactive",
+                j => j.RunAsync(CancellationToken.None), "0 10 * * 1", local); // lundi 10 h
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Impossible d'enregistrer le job récurrent {JobId}.", OutboxJobId);
+            logger.LogError(ex, "Impossible d'enregistrer les jobs récurrents de Dev 5.");
         }
 
         try

@@ -38,6 +38,7 @@ public static class NotificationTemplateKeys
     public const string StockOut = "stock.out";                          // ProductName
     public const string PurchaseOrderSent = "supplier.purchase-order";   // SupplierName, PurchaseOrderNumber, Lines, Total, ExpectedDate (+ PDF)
     public const string InactiveCustomer = "customer.inactive";          // CustomerName, DaysSinceLastVisit
+    public const string EquipmentMaintenanceDue = "equipment.maintenance-due"; // EquipmentName, DueDate
 
     // Technique
     public const string SystemTest = "system.test";                      // Name, SentAt
