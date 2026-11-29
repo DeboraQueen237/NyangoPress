@@ -9,16 +9,15 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NyangoPress.Application.Identity;
 using NyangoPress.Application.Inventory;
 using NyangoPress.Application.Knowledge;
 using NyangoPress.Application.Notifications;
 using NyangoPress.Application.Suppliers;
+using NyangoPress.Domain.Common;
 using NyangoPress.Domain.Inventory;
 using NyangoPress.Domain.Knowledge;
 using NyangoPress.Domain.Suppliers;
-using NyangoPress.Application.Identity;
-using NyangoPress.Domain.Common;
-using DomainRoles = NyangoPress.Domain.Identity.Roles;
 using NyangoPress.Infrastructure.Audit;
 using NyangoPress.Infrastructure.Knowledge;
 using NyangoPress.Infrastructure.Notifications;
@@ -26,6 +25,7 @@ using NyangoPress.Infrastructure.Persistence;
 using NyangoPress.Infrastructure.Seed;
 using NyangoPress.Shared.Common;
 using Xunit;
+using DomainRoles = NyangoPress.Domain.Identity.Roles;
 
 namespace NyangoPress.IntegrationTests.Inventory;
 

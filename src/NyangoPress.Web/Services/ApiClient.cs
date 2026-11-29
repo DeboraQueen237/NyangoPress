@@ -7,11 +7,11 @@ using NyangoPress.Shared.Auctions;
 using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Customers;
 using NyangoPress.Shared.Delivery;
-using NyangoPress.Shared.Orders;
-using NyangoPress.Shared.Tracking;
 using NyangoPress.Shared.Inventory;
-using NyangoPress.Shared.Suppliers;
 using NyangoPress.Shared.Knowledge;
+using NyangoPress.Shared.Orders;
+using NyangoPress.Shared.Suppliers;
+using NyangoPress.Shared.Tracking;
 
 namespace NyangoPress.Web.Services;
 

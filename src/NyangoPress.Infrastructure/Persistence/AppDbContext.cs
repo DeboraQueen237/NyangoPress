@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NyangoPress.Application.Common;
-using NyangoPress.Domain.Inventory;
 using NyangoPress.Domain.Identity;
+using NyangoPress.Domain.Inventory;
 
 namespace NyangoPress.Infrastructure.Persistence;
 
