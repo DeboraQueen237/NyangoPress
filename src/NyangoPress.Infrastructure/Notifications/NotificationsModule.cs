@@ -10,16 +10,16 @@ using NyangoPress.Application.Imports;
 using NyangoPress.Application.Inventory;
 using NyangoPress.Application.Knowledge;
 using NyangoPress.Application.Notifications;
-using NyangoPress.Domain.Notifications;
 using NyangoPress.Application.Suppliers;
+using NyangoPress.Domain.Notifications;
 using NyangoPress.Infrastructure.Equipment;
 using NyangoPress.Infrastructure.Forecasting;
 using NyangoPress.Infrastructure.Imports;
 using NyangoPress.Infrastructure.Inventory;
-using NyangoPress.Infrastructure.Knowledge;
 using NyangoPress.Infrastructure.Jobs;
-using NyangoPress.Infrastructure.Suppliers;
+using NyangoPress.Infrastructure.Knowledge;
 using NyangoPress.Infrastructure.Notifications.Channels;
+using NyangoPress.Infrastructure.Suppliers;
 
 namespace NyangoPress.Infrastructure.Notifications;
 
@@ -29,7 +29,7 @@ namespace NyangoPress.Infrastructure.Notifications;
 ///     builder.Services.AddInventoryModule(builder.Configuration);
 ///
 /// Notifications:UseFake = true (par défaut) : FakeNotificationService, rien n'est envoyé, pas de Hangfire.
-/// Notifications:UseFake = false : moteur réel (outbox + Hangfire + e-mail + SMS Africa's Talking ; WhatsApp factice pour l'instant).
+/// Notifications:UseFake = false : moteur réel (outbox + Hangfire + e-mail + SMS/WhatsApp si configurés).
 /// </summary>
 public static class NotificationsModule
 {

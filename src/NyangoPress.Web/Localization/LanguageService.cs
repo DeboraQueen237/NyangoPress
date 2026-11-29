@@ -52,6 +52,7 @@ public sealed class LanguageService
         ["Nav.Delivery"] = ("Livraisons & Tournées", "Delivery & Tours"),
         ["Nav.Driver"] = ("App Livreur (PWA)", "Driver App (PWA)"),
         ["Nav.Auctions"] = ("Non réclamés & Enchères", "Unclaimed & Auctions"),
+        ["Nav.Campaigns"] = ("Campagnes & Rappels", "Campaigns & Reminders"),
         ["Nav.PublicPortal"] = ("Suivi client public", "Public Tracking Portal"),
         ["Nav.PublicSite"] = ("Site vitrine public", "Public Website"),
         ["Nav.Login"] = ("Connexion", "Sign in"),
