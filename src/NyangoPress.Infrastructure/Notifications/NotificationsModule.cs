@@ -28,7 +28,7 @@ namespace NyangoPress.Infrastructure.Notifications;
 ///     builder.Services.AddNotificationsModule(builder.Configuration);
 ///     builder.Services.AddInventoryModule(builder.Configuration);
 ///
-/// Notifications:UseFake = true (par défaut) : FakeNotificationService, rien n'est envoyé, pas de Hangfire.
+/// Notifications:UseFake = true : FakeNotificationService, rien n'est envoyé, pas de Hangfire.
 /// Notifications:UseFake = false : moteur réel (outbox + Hangfire + e-mail + SMS/WhatsApp si configurés).
 /// </summary>
 public static class NotificationsModule
