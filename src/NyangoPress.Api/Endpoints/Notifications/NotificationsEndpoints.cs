@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NyangoPress.Application.Common;
 using NyangoPress.Application.Notifications;
 using NyangoPress.Domain.Notifications;
+using NyangoPress.Infrastructure.Notifications;
 using NyangoPress.Infrastructure.Persistence;
 
 namespace NyangoPress.Api.Endpoints.Notifications;
@@ -30,6 +31,9 @@ public static class NotificationsEndpoints
         group.MapPost("/messages/{id:guid}/resend", ResendAsync)
             .WithSummary("Relance manuelle d'un message en échec : il repart dans la file (nouvelles tentatives comprises).");
 
+        group.MapPost("/process-outbox", ProcessOutboxNowAsync)
+            .WithSummary("Traite immédiatement les messages en attente dans l'Outbox.");
+
         if (!app.Configuration.GetValue("Notifications:UseFake", defaultValue: true))
         {
             app.MapSmsWebhook();
@@ -50,21 +54,28 @@ public static class NotificationsEndpoints
         return app;
     }
 
-    private static async Task<IResult> SendTestAsync(SendTestNotificationRequest body, INotificationService notifications, CancellationToken ct)
+    private static async Task<IResult> SendTestAsync(
+        SendTestNotificationRequest body,
+        INotificationService notifications,
+        ICurrentUser currentUser,
+        IServiceProvider sp,
+        CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(body.Email) && string.IsNullOrWhiteSpace(body.Phone))
+        var isInApp = body.Channel == NotificationChannel.InApp;
+        if (!isInApp && string.IsNullOrWhiteSpace(body.Email) && string.IsNullOrWhiteSpace(body.Phone))
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["email"] = ["Indiquez un e-mail ou un numéro de téléphone."]
             });
 
-        var name = string.IsNullOrWhiteSpace(body.Name) ? "Test" : body.Name.Trim();
+        var name = string.IsNullOrWhiteSpace(body.Name) ? (currentUser.UserName ?? "Test") : body.Name.Trim();
         var receipt = await notifications.SendAsync(new NotificationRequest
         {
             TemplateKey = NotificationTemplateKeys.SystemTest,
             Recipient = new NotificationRecipient
             {
                 Name = name,
+                UserId = isInApp ? currentUser.UserId : null,
                 Email = body.Email,
                 Phone = body.Phone,
                 Language = body.Language ?? "fr"
@@ -77,12 +88,19 @@ public static class NotificationsEndpoints
             Channels = body.Channel is { } channel ? new[] { channel } : null
         }, ct);
 
+        if (receipt.Queued)
+        {
+            var outbox = sp.GetService<OutboxProcessor>();
+            if (outbox is not null)
+                await outbox.ProcessPendingAsync(ct);
+        }
+
         return receipt.Queued
             ? Results.Accepted(value: receipt)
             : Results.Problem("Aucun canal utilisable pour ce destinataire.", statusCode: StatusCodes.Status422UnprocessableEntity);
     }
 
-    private static async Task<IResult> ResendAsync(Guid id, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> ResendAsync(Guid id, AppDbContext db, IServiceProvider sp, CancellationToken ct)
     {
         var message = await db.Set<NotificationMessage>().IgnoreQueryFilters().FirstOrDefaultAsync(m => m.Id == id, ct);
         if (message is null) return Results.NotFound();
@@ -95,8 +113,21 @@ public static class NotificationsEndpoints
         message.LastError = null;
         await db.SaveChangesAsync(ct);
 
-        // L'OutboxProcessor (chaque minute) le reprend : historique des tentatives conservé.
+        var outbox = sp.GetService<OutboxProcessor>();
+        if (outbox is not null)
+            await outbox.ProcessPendingAsync(ct);
+
         return Results.Accepted(value: new { message.Id, message.Status });
+    }
+
+    private static async Task<IResult> ProcessOutboxNowAsync(AppDbContext db, IServiceProvider sp, CancellationToken ct)
+    {
+        var before = await db.Set<NotificationMessage>().IgnoreQueryFilters().CountAsync(m => m.Status == NotificationStatus.Pending, ct);
+        var outbox = sp.GetService<OutboxProcessor>();
+        if (outbox is not null)
+            await outbox.ProcessPendingAsync(ct);
+        var after = await db.Set<NotificationMessage>().IgnoreQueryFilters().CountAsync(m => m.Status == NotificationStatus.Pending, ct);
+        return Results.Ok(new { PendingBefore = before, PendingAfter = after, Processed = Math.Max(0, before - after) });
     }
 
     private static async Task<IResult> GetMessagesAsync(AppDbContext db, NotificationStatus? status, int? take, CancellationToken ct)

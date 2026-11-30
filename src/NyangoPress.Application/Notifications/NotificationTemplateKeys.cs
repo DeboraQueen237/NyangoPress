@@ -40,6 +40,9 @@ public static class NotificationTemplateKeys
     public const string InactiveCustomer = "customer.inactive";          // CustomerName, DaysSinceLastVisit
     public const string EquipmentMaintenanceDue = "equipment.maintenance-due"; // EquipmentName, DueDate
 
+    // Campagnes & Marketing
+    public const string PromoCampaign = "campaign.promo";                  // CustomerName, PromoCode, Discount, EndDate, CustomMessage
+
     // Technique
     public const string SystemTest = "system.test";                      // Name, SentAt
 }
