@@ -28,7 +28,7 @@ namespace NyangoPress.Infrastructure.Notifications;
 ///     builder.Services.AddNotificationsModule(builder.Configuration);
 ///     builder.Services.AddInventoryModule(builder.Configuration);
 ///
-/// Notifications:UseFake = true (par défaut) : FakeNotificationService, rien n'est envoyé, pas de Hangfire.
+/// Notifications:UseFake = true : FakeNotificationService, rien n'est envoyé, pas de Hangfire.
 /// Notifications:UseFake = false : moteur réel (outbox + Hangfire + e-mail + SMS/WhatsApp si configurés).
 /// </summary>
 public static class NotificationsModule
@@ -58,19 +58,31 @@ public static class NotificationsModule
         services.AddScoped<INotificationChannelSender, EmailChannel>();
         services.AddScoped<INotificationChannelSender, InAppChannel>();
 
-        // WhatsApp : Meta Cloud API si configuré (User Secrets), sinon canal factice.
+        var mirrorToMailpit = configuration.GetValue("Notifications:MirrorToMailpitWhenUnconfigured", defaultValue: false);
+
+        // WhatsApp : Meta Cloud API si configuré (User Secrets), sinon relais Mailpit en dev ou canal factice.
         services.Configure<WhatsAppOptions>(configuration.GetSection(WhatsAppOptions.SectionName));
         if (!string.IsNullOrWhiteSpace(configuration.GetValue<string>("WhatsApp:AccessToken")))
             services.AddScoped<INotificationChannelSender, WhatsAppChannel>();
+        else if (mirrorToMailpit)
+            services.AddScoped<INotificationChannelSender>(sp => new LocalDevMirrorChannel(
+                NotificationChannel.WhatsApp,
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SmtpOptions>>(),
+                sp.GetRequiredService<ILogger<LocalDevMirrorChannel>>()));
         else
             services.AddScoped<INotificationChannelSender>(sp =>
                 new FakeChannel(NotificationChannel.WhatsApp, sp.GetRequiredService<ILogger<FakeChannel>>()));
 
-        // SMS : Africa's Talking si une clé API est configurée (User Secrets), sinon canal factice.
+        // SMS : Africa's Talking si une clé API est configurée (User Secrets), sinon relais Mailpit en dev ou canal factice.
         services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
         services.AddScoped<SmsDeliveryReports>();
         if (!string.IsNullOrWhiteSpace(configuration.GetValue<string>("Sms:ApiKey")))
             services.AddScoped<INotificationChannelSender, SmsChannel>();
+        else if (mirrorToMailpit)
+            services.AddScoped<INotificationChannelSender>(sp => new LocalDevMirrorChannel(
+                NotificationChannel.Sms,
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SmtpOptions>>(),
+                sp.GetRequiredService<ILogger<LocalDevMirrorChannel>>()));
         else
             services.AddScoped<INotificationChannelSender>(sp =>
                 new FakeChannel(NotificationChannel.Sms, sp.GetRequiredService<ILogger<FakeChannel>>()));

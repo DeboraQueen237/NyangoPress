@@ -56,6 +56,7 @@ public sealed class NotificationsApiModule : IModule
     public void MapEndpoints(WebApplication app)
     {
         app.MapNotificationsModule();
+        app.MapCampaignsModule();
         app.MapNotificationCenter();
         app.MapHub<NotificationsHub>(NotificationsHub.Path);
 

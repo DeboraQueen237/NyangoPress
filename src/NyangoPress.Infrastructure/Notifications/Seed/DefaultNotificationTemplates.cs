@@ -135,10 +135,20 @@ public static class DefaultNotificationTemplates
             "{{CustomerName}}, cela fait {{DaysSinceLastVisit}} jours que nous ne vous avons pas vu ! Vos vêtements méritent le meilleur : on vous attend chez NyangoPress.",
             "{{CustomerName}}, it's been {{DaysSinceLastVisit}} days since your last visit! Your clothes deserve the best: we look forward to seeing you at NyangoPress."),
 
+        new(NotificationTemplateKeys.PromoCampaign,
+            "Offre spéciale NyangoPress : {{PromoCode}}", "Special NyangoPress offer: {{PromoCode}}",
+            "{{CustomMessage}}\n\nRépondez STOP pour ne plus recevoir nos offres.",
+            "{{CustomMessage}}\n\nReply STOP to unsubscribe from promotional messages."),
+
         new(NotificationTemplateKeys.SystemTest,
             "Test NyangoPress", "NyangoPress test",
             "Bonjour {{Name}}, ceci est un message de test NyangoPress envoyé le {{SentAt}}. Si vous le lisez, le canal fonctionne.",
-            "Hello {{Name}}, this is a NyangoPress test message sent on {{SentAt}}. If you can read it, the channel works.")
+            "Hello {{Name}}, this is a NyangoPress test message sent on {{SentAt}}. If you can read it, the channel works."),
+
+        new(NotificationTemplateKeys.MarketingCampaign,
+            "Offre NyangoPress : {{CampaignCode}}", "NyangoPress offer: {{CampaignCode}}",
+            "Bonjour {{CustomerName}}, profitez de {{Reduction}} sur votre prochain dépôt avec le code {{CampaignCode}}, valable jusqu'au {{EndDate}}. À bientôt chez NyangoPress !",
+            "Hello {{CustomerName}}, enjoy {{Reduction}} off your next drop-off with code {{CampaignCode}}, valid until {{EndDate}}. See you soon at NyangoPress!")
     ];
 
     /// <summary>

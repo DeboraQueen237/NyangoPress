@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject ApiClient Api
 @inject AuthSessionService Session
+@inject PosDraftService PosDraft
 @inject LanguageService L
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
@@ -363,6 +364,17 @@ else
         if (CustomerId.HasValue)
         {
             _selectedCustomerId = CustomerId.Value;
+        }
+
+        var imported = PosDraft.ConsumePendingItems();
+        if (imported.Count > 0)
+        {
+            _items.AddRange(imported);
+            Snackbar.Add(
+                L.IsFrench
+                    ? $"{imported.Count} article(s) importé(s) depuis la caisse rapide."
+                    : $"{imported.Count} item(s) imported from quick POS.",
+                Severity.Info);
         }
     }
 

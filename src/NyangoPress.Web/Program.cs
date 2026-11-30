@@ -18,6 +18,7 @@ builder.Services.AddScoped(_ => new HttpClient
 
 builder.Services.AddScoped<AuthSessionService>();
 builder.Services.AddSingleton<LanguageService>();
+builder.Services.AddScoped<PosDraftService>();
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<SignalRService>();
 

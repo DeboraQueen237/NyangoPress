@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR.Client;
+using NyangoPress.Shared.Notifications;
 
 namespace NyangoPress.Web.Services;
 
@@ -6,10 +7,12 @@ public sealed class SignalRService(IConfiguration configuration, AuthSessionServ
 {
     private HubConnection? _ordersHub;
     private HubConnection? _deliveryHub;
+    private HubConnection? _notificationsHub;
 
     public event Action? OnProductionChanged;
     public event Action<string>? OnTrackingUpdated;
     public event Action<double, double, string>? OnDriverLocationUpdated;
+    public event Action<InAppAlertDto>? OnNotificationReceived;
 
     private string ApiBaseUrl => configuration["ApiBaseUrl"]?.TrimEnd('/') ?? "http://localhost:5059";
 
@@ -37,6 +40,31 @@ public sealed class SignalRService(IConfiguration configuration, AuthSessionServ
         catch
         {
             // Resilient fallback if SignalR server is unreachable during offline test
+        }
+    }
+
+    public async Task ConnectNotificationsHubAsync()
+    {
+        if (string.IsNullOrWhiteSpace(session.AccessToken)) return;
+        if (_notificationsHub is { State: HubConnectionState.Connected }) return;
+
+        _notificationsHub = new HubConnectionBuilder()
+            .WithUrl($"{ApiBaseUrl}/hubs/notifications", options =>
+            {
+                options.AccessTokenProvider = () => Task.FromResult<string?>(session.AccessToken);
+            })
+            .WithAutomaticReconnect()
+            .Build();
+
+        _notificationsHub.On<InAppAlertDto>("NotificationReceived", alert => OnNotificationReceived?.Invoke(alert));
+
+        try
+        {
+            await _notificationsHub.StartAsync();
+        }
+        catch
+        {
+            // Ignore transient reconnect error
         }
     }
 
@@ -77,5 +105,6 @@ public sealed class SignalRService(IConfiguration configuration, AuthSessionServ
     {
         if (_ordersHub is not null) await _ordersHub.DisposeAsync();
         if (_deliveryHub is not null) await _deliveryHub.DisposeAsync();
+        if (_notificationsHub is not null) await _notificationsHub.DisposeAsync();
     }
 }

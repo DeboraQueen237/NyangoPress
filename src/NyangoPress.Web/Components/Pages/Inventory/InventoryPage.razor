@@ -7,8 +7,8 @@
 
 <PageTitle>NyangoPress — @L.T("Nav.Inventory")</PageTitle>
 
-<NpPageHeader Title="@(L.IsFrench ? "Stocks et consommables" : "Inventory & Consumables")"
-              Subtitle="@(L.IsFrench ? "Gestion des produits de pressing, consommations et alertes de seuil" : "Manage cleaning supplies, stock usage, and low-stock thresholds")"
+<NpPageHeader Title="@(L.IsFrench ? "Stocks, Réapprovisionnement & Inventaire" : "Inventory, Reorder & Stock Counts")"
+              Subtitle="@(L.IsFrench ? "Gestion des consommables, alertes de seuil, commandes suggérées et inventaires physiques" : "Consumables management, threshold alerts, reorder suggestions & physical stock counts")"
               Icon="@Icons.Material.Filled.Inventory">
     <Actions>
         @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
@@ -58,18 +58,14 @@ else
         </MudItem>
     </MudGrid>
 
-    <NpCard Title="@(L.IsFrench ? "Liste des consommables" : "Consumables list")">
-        <HeaderActions>
-            <MudSwitch @bind-Value="_onlyBelowThreshold"
-                       Color="Color.Warning"
-                       Label="@(L.IsFrench ? "Stocks critiques uniquement" : "Low stock only")" />
-        </HeaderActions>
-        <ChildContent>
-            <MudTable Items="FilteredProducts"
-                      Hover="true"
-                      Striped="true"
-                      Loading="_loading"
-                      Elevation="0">
+    <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-4 mt-3" Color="Color.Primary">
+        <MudTabPanel Text="@(L.IsFrench ? "Consommables" : "Consumables")" Icon="@Icons.Material.Filled.Category">
+            <div class="d-flex justify-end mb-3">
+                <MudSwitch @bind-Value="_onlyBelowThreshold"
+                           Color="Color.Warning"
+                           Label="@(L.IsFrench ? "Stocks critiques uniquement" : "Low stock only")" />
+            </div>
+            <MudTable Items="FilteredProducts" Hover="true" Striped="true" Loading="_loading" Elevation="0">
                 <HeaderContent>
                     <MudTh>@(L.IsFrench ? "Désignation" : "Product")</MudTh>
                     <MudTh>SKU</MudTh>
@@ -81,19 +77,17 @@ else
                     <MudTh Style="text-align:center">@L.T("Common.Actions")</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="@(L.IsFrench ? "Désignation" : "Product")">
-                        <MudText Typo="Typo.body2" Class="fw-bold">@context.Name</MudText>
-                    </MudTd>
-                    <MudTd DataLabel="SKU">@context.Sku</MudTd>
-                    <MudTd DataLabel="@(L.IsFrench ? "Unité" : "Unit")">@context.Unit</MudTd>
-                    <MudTd DataLabel="@(L.IsFrench ? "Stock Actuel" : "On Hand")" Style="text-align:right">
+                    <MudTd><b>@context.Name</b></MudTd>
+                    <MudTd>@context.Sku</MudTd>
+                    <MudTd>@context.Unit</MudTd>
+                    <MudTd Style="text-align:right">
                         <MudText Typo="Typo.body2" Color="@(context.IsOutOfStock ? Color.Error : (context.IsBelowThreshold ? Color.Warning : Color.Default))">
                             <strong>@context.QuantityOnHand.ToString("N1")</strong>
                         </MudText>
                     </MudTd>
-                    <MudTd DataLabel="@(L.IsFrench ? "Seuil Mini" : "Min Threshold")" Style="text-align:right">@context.MinThreshold.ToString("N1")</MudTd>
-                    <MudTd DataLabel="@(L.IsFrench ? "Coût Unitaire" : "Unit Cost")" Style="text-align:right">@context.UnitCost.ToString("N0") FCFA</MudTd>
-                    <MudTd DataLabel="@L.T("Common.Status")">
+                    <MudTd Style="text-align:right">@context.MinThreshold.ToString("N1")</MudTd>
+                    <MudTd Style="text-align:right">@context.UnitCost.ToString("N0") FCFA</MudTd>
+                    <MudTd>
                         @if (context.IsOutOfStock)
                         {
                             <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">@(L.IsFrench ? "Rupture" : "Out")</MudChip>
@@ -107,28 +101,113 @@ else
                             <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">OK</MudChip>
                         }
                     </MudTd>
-                    <MudTd DataLabel="@L.T("Common.Actions")" Style="text-align:center">
+                    <MudTd Style="text-align:center">
                         <MudTooltip Text="@(L.IsFrench ? "Enregistrer un mouvement" : "Record stock movement")">
-                            <MudIconButton Icon="@Icons.Material.Filled.SwapVert"
-                                           Color="Color.Primary"
-                                           Size="Size.Small"
-                                           OnClick="@(() => OpenMovementDialog(context))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.SwapVert" Color="Color.Primary" Size="Size.Small" OnClick="@(() => OpenMovementDialog(context))" />
                         </MudTooltip>
                     </MudTd>
                 </RowTemplate>
-                <NoRecordsContent>
-                    <MudText Align="Align.Center" Class="pa-4">@L.T("Common.Empty")</MudText>
-                </NoRecordsContent>
+                <NoRecordsContent><MudText Align="Align.Center" Class="pa-4">@L.T("Common.Empty")</MudText></NoRecordsContent>
             </MudTable>
-        </ChildContent>
-    </NpCard>
+        </MudTabPanel>
+
+        @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            <MudTabPanel Text="@(L.IsFrench ? $"Réapprovisionnement ({_suggestions.Count})" : $"Reorder Suggestions ({_suggestions.Count})")" Icon="@Icons.Material.Filled.AddShoppingCart">
+                @if (_suggestions.Count > 0)
+                {
+                    <div class="mb-3">
+                        <MudButton Variant="Variant.Filled" Color="Color.Tertiary" StartIcon="@Icons.Material.Filled.AutoAwesome" OnClick="CreateDraftPosAsync">
+                            @(L.IsFrench ? "Générer les bons de commande brouillons" : "Generate draft purchase orders")
+                        </MudButton>
+                    </div>
+                }
+                <MudTable Items="_suggestions" Dense="true" Hover="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>@(L.IsFrench ? "Produit" : "Product")</MudTh>
+                        <MudTh Style="text-align:right">@(L.IsFrench ? "Dispo / Seuil" : "On Hand / Min")</MudTh>
+                        <MudTh Style="text-align:right">@(L.IsFrench ? "En commande" : "On Order")</MudTh>
+                        <MudTh Style="text-align:right">@(L.IsFrench ? "Qté suggérée" : "Suggested")</MudTh>
+                        <MudTh>@(L.IsFrench ? "Fournisseur" : "Supplier")</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><b>@context.ProductName</b> (@context.Unit)</MudTd>
+                        <MudTd Style="text-align:right">@context.QuantityOnHand.ToString("N1") / @context.MinThreshold.ToString("N1")</MudTd>
+                        <MudTd Style="text-align:right">@context.OnOrder.ToString("N1")</MudTd>
+                        <MudTd Style="text-align:right"><b>@context.SuggestedQuantity.ToString("N1")</b></MudTd>
+                        <MudTd>@(context.SupplierName ?? "-")</MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent><MudText Align="Align.Center" Class="pa-4">@(L.IsFrench ? "Aucun réapprovisionnement nécessaire." : "No reorder needed.")</MudText></NoRecordsContent>
+                </MudTable>
+            </MudTabPanel>
+
+            <MudTabPanel Text="@(L.IsFrench ? "Inventaires Physiques" : "Physical Counts")" Icon="@Icons.Material.Filled.FactCheck">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="StartInventorySessionAsync">
+                        @(L.IsFrench ? "Ouvrir une session d'inventaire" : "Start stock count session")
+                    </MudButton>
+                </div>
+
+                @if (_activeSession is not null)
+                {
+                    <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
+                        <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-3">
+                            <MudText Typo="Typo.h6">
+                                @(L.IsFrench ? "Session active" : "Active session") · @_activeSession.Status (@_activeSession.StartedAt.ToLocalTime().ToString("dd/MM HH:mm"))
+                            </MudText>
+                            <div class="d-flex gap-2">
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="SaveCountsAsync">@L.T("Common.Save")</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="ValidateSessionAsync">@L.T("Common.Validate")</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="CancelSessionAsync">@L.T("Common.Cancel")</MudButton>
+                            </div>
+                        </div>
+                        <MudSimpleTable Dense="true" Elevation="0">
+                            <thead>
+                                <tr>
+                                    <th>@(L.IsFrench ? "Produit" : "Product")</th>
+                                    <th>@(L.IsFrench ? "Attendu" : "Expected")</th>
+                                    <th>@(L.IsFrench ? "Compté" : "Counted")</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var line in _activeSession.Lines)
+                                {
+                                    var pid = line.ProductId;
+                                    <tr>
+                                        <td><b>@line.ProductName</b> (@line.Unit)</td>
+                                        <td>@line.ExpectedQuantity.ToString("N1")</td>
+                                        <td style="max-width:140px;">
+                                            <MudNumericField T="decimal" Value="@(_countedValues.TryGetValue(pid, out var v) ? v : line.ExpectedQuantity)"
+                                                             ValueChanged="@(val => _countedValues[pid] = val)"
+                                                             Min="0" Margin="Margin.Dense" Variant="Variant.Outlined" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </MudPaper>
+                }
+
+                <MudTable Items="_sessions" Dense="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>@(L.IsFrench ? "Ouverture" : "Started")</MudTh>
+                        <MudTh>@L.T("Common.Status")</MudTh>
+                        <MudTh>@(L.IsFrench ? "Comptés / Total" : "Counted / Total")</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.StartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudTd>
+                        <MudTd><MudChip T="string" Size="Size.Small">@context.Status</MudChip></MudTd>
+                        <MudTd>@context.CountedCount / @context.ProductCount</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudTabPanel>
+        }
+    </MudTabs>
 }
 
 <MudDialog @bind-Visible="_movementDialogOpen" Options="_dialogOptions">
     <TitleContent>
-        <MudText Typo="Typo.h6">
-            @(L.IsFrench ? "Mouvement de stock :" : "Stock movement:") @_selectedProduct?.Name
-        </MudText>
+        <MudText Typo="Typo.h6">@(L.IsFrench ? "Mouvement de stock :" : "Stock movement:") @_selectedProduct?.Name</MudText>
     </TitleContent>
     <DialogContent>
         <MudSelect T="StockMovementTypeDto" @bind-Value="_movementType" Label="@(L.IsFrench ? "Type d'opération" : "Movement type")" Required="true" Class="mb-3">
@@ -137,18 +216,8 @@ else
             <MudSelectItem Value="StockMovementTypeDto.Entry">@(L.IsFrench ? "Entrée / Réception directe" : "Direct entry / Receipt")</MudSelectItem>
             <MudSelectItem Value="StockMovementTypeDto.Adjustment">@(L.IsFrench ? "Ajustement inventaire" : "Inventory adjustment")</MudSelectItem>
         </MudSelect>
-
-        <MudNumericField T="decimal"
-                         @bind-Value="_movementQuantity"
-                         Label="@(L.IsFrench ? "Quantité" : "Quantity")"
-                         Min="0.1m"
-                         Step="1"
-                         Class="mb-3" />
-
-        <MudTextField T="string"
-                      @bind-Value="_movementReason"
-                      Label="@(L.IsFrench ? "Justification / Motif" : "Reason / Notes")"
-                      Lines="2" />
+        <MudNumericField T="decimal" @bind-Value="_movementQuantity" Label="@(L.IsFrench ? "Quantité" : "Quantity")" Min="0.1m" Step="1" Class="mb-3" />
+        <MudTextField T="string" @bind-Value="_movementReason" Label="@(L.IsFrench ? "Justification / Motif" : "Reason / Notes")" Lines="2" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _movementDialogOpen = false">@L.T("Common.Cancel")</MudButton>
@@ -157,27 +226,16 @@ else
 </MudDialog>
 
 <MudDialog @bind-Visible="_createDialogOpen" Options="_dialogOptions">
-    <TitleContent>
-        <MudText Typo="Typo.h6">@(L.IsFrench ? "Nouveau produit consommable" : "New consumable product")</MudText>
-    </TitleContent>
+    <TitleContent><MudText Typo="Typo.h6">@(L.IsFrench ? "Nouveau produit consommable" : "New consumable product")</MudText></TitleContent>
     <DialogContent>
         <MudTextField T="string" @bind-Value="_newName" Label="@(L.IsFrench ? "Nom du produit" : "Product name")" Required="true" Class="mb-2" />
         <MudTextField T="string" @bind-Value="_newSku" Label="SKU" Required="true" Class="mb-2" />
-        <MudTextField T="string" @bind-Value="_newUnit" Label="@(L.IsFrench ? "Unité de mesure (kg, L, bidon...)" : "Unit (kg, L, bottle...)")" Required="true" Class="mb-2" />
-
+        <MudTextField T="string" @bind-Value="_newUnit" Label="@(L.IsFrench ? "Unité de mesure" : "Unit")" Required="true" Class="mb-2" />
         <MudGrid>
-            <MudItem xs="6">
-                <MudNumericField T="decimal" @bind-Value="_newMinThreshold" Label="@(L.IsFrench ? "Seuil d'alerte mini" : "Minimum threshold")" Min="0" Class="mb-2" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField T="decimal" @bind-Value="_newReorderQty" Label="@(L.IsFrench ? "Quantité de réappro" : "Reorder qty")" Min="0" Class="mb-2" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField T="decimal" @bind-Value="_newUnitCost" Label="@(L.IsFrench ? "Coût unitaire (FCFA)" : "Unit cost (FCFA)")" Min="0" Class="mb-2" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField T="decimal" @bind-Value="_newInitialQty" Label="@(L.IsFrench ? "Stock initial" : "Initial stock")" Min="0" Class="mb-2" />
-            </MudItem>
+            <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_newMinThreshold" Label="@(L.IsFrench ? "Seuil mini" : "Min threshold")" Min="0" Class="mb-2" /></MudItem>
+            <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_newReorderQty" Label="@(L.IsFrench ? "Qté réappro" : "Reorder qty")" Min="0" Class="mb-2" /></MudItem>
+            <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_newUnitCost" Label="@(L.IsFrench ? "Coût unitaire" : "Unit cost")" Min="0" Class="mb-2" /></MudItem>
+            <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_newInitialQty" Label="@(L.IsFrench ? "Stock initial" : "Initial stock")" Min="0" Class="mb-2" /></MudItem>
         </MudGrid>
     </DialogContent>
     <DialogActions>
@@ -188,6 +246,11 @@ else
 
 @code {
     private List<ProductStockDto> _products = new();
+    private List<ReorderSuggestionViewDto> _suggestions = new();
+    private List<InventorySessionSummaryViewDto> _sessions = new();
+    private InventorySessionDetailViewDto? _activeSession;
+    private readonly Dictionary<Guid, decimal> _countedValues = new();
+
     private bool _loading = true;
     private bool _onlyBelowThreshold;
 
@@ -215,28 +278,15 @@ else
     {
         L.OnChange += HandleStateChanged;
         Session.OnChange += HandleSessionChanged;
-        if (Session.IsAuthenticated)
-        {
-            await LoadDataAsync();
-        }
-        else
-        {
-            _loading = false;
-        }
+        if (Session.IsAuthenticated) await LoadDataAsync();
+        else _loading = false;
     }
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
-
     private async void HandleSessionChanged()
     {
-        if (Session.IsAuthenticated)
-        {
-            await InvokeAsync(LoadDataAsync);
-        }
-        else
-        {
-            await InvokeAsync(StateHasChanged);
-        }
+        if (Session.IsAuthenticated) await InvokeAsync(LoadDataAsync);
+        else await InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()
@@ -250,16 +300,85 @@ else
         if (!Session.IsAuthenticated) return;
         _loading = true;
         var res = await Api.GetStockProductsAsync();
-        if (res.IsSuccess && res.Data is not null)
+        if (res.IsSuccess && res.Data is not null) _products = res.Data.ToList();
+
+        if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
         {
-            _products = res.Data.ToList();
-        }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Impossible de charger les stocks" : "Failed to load inventory"), Severity.Error);
+            var rRes = await Api.GetReorderSuggestionsAsync();
+            if (rRes.IsSuccess && rRes.Data is not null) _suggestions = rRes.Data.ToList();
+
+            var sRes = await Api.GetInventorySessionsAsync();
+            if (sRes.IsSuccess && sRes.Data is not null)
+            {
+                _sessions = sRes.Data.ToList();
+                var open = _sessions.FirstOrDefault(s => s.Status == "Open" || s.Status == "InProgress");
+                if (open is not null)
+                {
+                    var dRes = await Api.GetInventorySessionAsync(open.Id);
+                    if (dRes.IsSuccess && dRes.Data is not null)
+                    {
+                        _activeSession = dRes.Data;
+                        foreach (var l in _activeSession.Lines)
+                            _countedValues[l.ProductId] = l.CountedQuantity ?? l.ExpectedQuantity;
+                    }
+                }
+                else
+                {
+                    _activeSession = null;
+                }
+            }
         }
         _loading = false;
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CreateDraftPosAsync()
+    {
+        var res = await Api.CreateReorderPurchaseOrdersAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            Snackbar.Add(L.IsFrench ? $"{res.Data.PurchaseOrderIds.Count} bon(s) de commande créé(s) dans Fournisseurs." : $"{res.Data.PurchaseOrderIds.Count} draft PO(s) created in Suppliers.", Severity.Success);
+            await LoadDataAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+
+    private async Task StartInventorySessionAsync()
+    {
+        var res = await Api.StartInventorySessionAsync("Inventaire physique");
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _activeSession = res.Data;
+            foreach (var l in _activeSession.Lines)
+                _countedValues[l.ProductId] = l.CountedQuantity ?? l.ExpectedQuantity;
+            await LoadDataAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+
+    private async Task SaveCountsAsync()
+    {
+        if (_activeSession is null) return;
+        var inputs = _activeSession.Lines.Select(l => new InventoryCountInputDto(l.ProductId, _countedValues.GetValueOrDefault(l.ProductId, l.ExpectedQuantity))).ToList();
+        var res = await Api.RecordInventoryCountsAsync(_activeSession.Id, inputs);
+        if (res.IsSuccess) { Snackbar.Add(L.T("Common.Save"), Severity.Success); await LoadDataAsync(); }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+
+    private async Task ValidateSessionAsync()
+    {
+        if (_activeSession is null) return;
+        await SaveCountsAsync();
+        var res = await Api.ValidateInventorySessionAsync(_activeSession.Id);
+        if (res.IsSuccess) { _activeSession = null; Snackbar.Add(L.IsFrench ? "Inventaire validé et stocks ajustés." : "Inventory validated & adjusted.", Severity.Success); await LoadDataAsync(); }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+
+    private async Task CancelSessionAsync()
+    {
+        if (_activeSession is null) return;
+        var res = await Api.CancelInventorySessionAsync(_activeSession.Id);
+        if (res.IsSuccess) { _activeSession = null; await LoadDataAsync(); }
     }
 
     private void OpenMovementDialog(ProductStockDto product)
@@ -274,24 +393,12 @@ else
     private async Task SubmitMovementAsync()
     {
         if (_selectedProduct is null) return;
-
         var qty = _movementType is StockMovementTypeDto.Consumption or StockMovementTypeDto.Loss
             ? -Math.Abs(_movementQuantity)
             : Math.Abs(_movementQuantity);
-
-        var req = new RecordMovementRequest(_movementType, qty, _movementReason);
-        var res = await Api.RecordStockMovementAsync(_selectedProduct.Id, req);
-
-        if (res.IsSuccess)
-        {
-            Snackbar.Add(L.IsFrench ? "Mouvement enregistré avec succès !" : "Movement recorded!", Severity.Success);
-            _movementDialogOpen = false;
-            await LoadDataAsync();
-        }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur lors du mouvement" : "Movement failed"), Severity.Error);
-        }
+        var res = await Api.RecordStockMovementAsync(_selectedProduct.Id, new RecordMovementRequest(_movementType, qty, _movementReason));
+        if (res.IsSuccess) { _movementDialogOpen = false; Snackbar.Add(L.T("Common.Save"), Severity.Success); await LoadDataAsync(); }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
     }
 
     private void OpenCreateDialog()
@@ -308,32 +415,9 @@ else
 
     private async Task SubmitCreateProductAsync()
     {
-        if (string.IsNullOrWhiteSpace(_newName) || string.IsNullOrWhiteSpace(_newSku))
-        {
-            Snackbar.Add(L.IsFrench ? "Le nom et la référence sont obligatoires" : "Name and SKU are required", Severity.Warning);
-            return;
-        }
-
-        var req = new CreateProductRequest(
-            _newName,
-            _newSku,
-            _newUnit,
-            _newMinThreshold,
-            _newReorderQty,
-            _newUnitCost,
-            null,
-            _newInitialQty);
-
-        var res = await Api.CreateProductAsync(req);
-        if (res.IsSuccess)
-        {
-            Snackbar.Add(L.IsFrench ? "Produit créé avec succès !" : "Product created!", Severity.Success);
-            _createDialogOpen = false;
-            await LoadDataAsync();
-        }
-        else
-        {
-            Snackbar.Add(res.Error?.Message ?? (L.IsFrench ? "Erreur lors de la création" : "Creation failed"), Severity.Error);
-        }
+        if (string.IsNullOrWhiteSpace(_newName) || string.IsNullOrWhiteSpace(_newSku)) return;
+        var res = await Api.CreateProductAsync(new CreateProductRequest(_newName, _newSku, _newUnit, _newMinThreshold, _newReorderQty, _newUnitCost, null, _newInitialQty));
+        if (res.IsSuccess) { _createDialogOpen = false; Snackbar.Add(L.T("Common.Create"), Severity.Success); await LoadDataAsync(); }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
     }
 }
