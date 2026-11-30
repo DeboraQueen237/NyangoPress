@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject ISnackbar Snackbar
 @inject LanguageService L
+@inject ApiClient Api
 
 <PageTitle>@L.T("Nav.Campaigns")</PageTitle>
 
@@ -11,8 +12,8 @@
 
 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
     @(L.IsFrench
-        ? "Mode simulation : aucun message n'est envoyé. L'envoi réel passera par le moteur de notifications, qui respecte les canaux et le consentement de chaque client."
-        : "Simulation mode: no messages are actually sent. Live delivery runs through the notification engine and respects customer channel consent.")
+        ? "Les envois passent par le moteur de notifications réel et respectent les canaux autorisés et le consentement marketing de chaque client."
+        : "Deliveries use the live notification engine and respect each customer's authorized channels and marketing consent.")
 </MudAlert>
 
 <div class="np-camp">
@@ -229,7 +230,7 @@
             .Replace("{date_fin}", L.IsFrench ? promo.EndDateFr : promo.EndDateEn);
     }
 
-    private void SaveReminders()
+    private async Task SaveReminders()
     {
         if (string.IsNullOrWhiteSpace(_remindText))
         {
@@ -237,15 +238,22 @@
             return;
         }
 
-        var active = _rules.Count(r => r.Enabled);
+        var enabled = _rules.Where(r => r.Enabled).Select(r => r.Fr).ToList();
+        var result = await Api.SaveRemindersAsync(new SaveRemindersRequest(
+            enabled,
+            _remindTime?.ToString(@"hh\:mm") ?? "09:00",
+            _remindText));
+
         Snackbar.Add(
-            L.IsFrench
-                ? $"Rappels enregistrés ({active} actifs). Simulation : rien n'est envoyé."
-                : $"Reminders saved ({active} active). Simulation: nothing was sent.",
-            Severity.Success);
+            result.IsSuccess
+                ? (L.IsFrench
+                    ? $"Rappels enregistrés ({enabled.Count} actifs)."
+                    : $"Reminders saved ({enabled.Count} active).")
+                : (result.Error?.Message ?? L.T("App.ErrorUi")),
+            result.IsSuccess ? Severity.Success : Severity.Error);
     }
 
-    private void SendCampaign()
+    private async Task SendCampaign()
     {
         _errorKey = null;
 
@@ -301,6 +309,27 @@
             _email ? "E-mail" : null
         }.Where(c => c is not null));
 
+        var campaignId = Guid.NewGuid();
+        var scheduledFor = _later
+            ? new DateTimeOffset(_date!.Value.Date + _time!.Value)
+            : (DateTimeOffset?)null;
+        var result = await Api.SendCampaignAsync(new SendCampaignRequest(
+            campaignId,
+            promo.Code,
+            audience.Code,
+            channels.Split(", ").ToList(),
+            _promoText,
+            promo.Reduction,
+            promo.EndDateFr,
+            promo.EndDateEn,
+            scheduledFor));
+
+        if (!result.IsSuccess)
+        {
+            Snackbar.Add(result.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+            return;
+        }
+
         _campaigns.Insert(0, new Campaign(
             L.IsFrench ? promo.Fr : promo.En,
             L.IsFrench ? audience.Fr : audience.En,
@@ -308,9 +337,11 @@
             when,
             _later
                 ? (L.IsFrench ? "Planifiée" : "Scheduled")
-                : (L.IsFrench ? "Envoyée (simulation)" : "Sent (simulation)")));
+                : (L.IsFrench ? "Envoyée" : "Sent")));
         Snackbar.Add(
-            L.IsFrench ? "Simulation : aucun message n'est réellement envoyé." : "Simulation: no messages were actually dispatched.",
-            Severity.Info);
+            L.IsFrench
+                ? $"Campagne mise en file : {result.Data?.Queued ?? 0} message(s) sur {result.Data?.Eligible ?? 0} destinataire(s) éligibles."
+                : $"Campaign queued: {result.Data?.Queued ?? 0} message(s) for {result.Data?.Eligible ?? 0} eligible recipient(s).",
+            Severity.Success);
     }
 }
