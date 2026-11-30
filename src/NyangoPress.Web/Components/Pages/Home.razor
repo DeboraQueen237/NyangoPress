@@ -79,6 +79,37 @@ else
             <NpKpiCard Label="@L.T("Home.AuctionLots")" Value="@_auctionLotsCount.ToString()" Icon="@Icons.Material.Filled.Gavel" Color="Color.Warning" Subtext="@L.T("Home.KpiAuctionSub")" />
         </MudItem>
     </MudGrid>
+
+    @if (_forecast is not null && _forecast.Days.Count > 0)
+    {
+        <NpCard Title="@(L.IsFrench ? "Prévision d'affluence (7 prochains jours)" : "7-Day Affluence Forecast")" Icon="@Icons.Material.Filled.TrendingUp" Class="mb-5">
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>@(L.IsFrench ? "Jour" : "Day")</th>
+                        <th>@(L.IsFrench ? "Visites estimées" : "Expected visits")</th>
+                        <th>@(L.IsFrench ? "Retraits planifiés" : "Scheduled pickups")</th>
+                        <th>@(L.IsFrench ? "Charge" : "Load")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in _forecast.Days.Take(7))
+                    {
+                        <tr>
+                            <td>@d.Date.ToString("dd/MM/yyyy")</td>
+                            <td>@d.DayOfWeek</td>
+                            <td>@d.Expected</td>
+                            <td><b>@d.Scheduled</b></td>
+                            <td>
+                                <MudChip T="string" Size="Size.Small" Color="@(d.Level == "Chargé" ? Color.Error : (d.Level == "Normal" ? Color.Info : Color.Success))">@d.Level</MudChip>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </NpCard>
+    }
 }
 
 <MudGrid Spacing="3">
@@ -154,6 +185,7 @@ else
     private int _productionCount;
     private int _deliveriesCount;
     private int _auctionLotsCount;
+    private AffluenceForecastViewDto? _forecast;
 
     protected override async Task OnInitializedAsync()
     {
@@ -196,6 +228,9 @@ else
         {
             var lots = await Api.GetAuctionLotsAsync();
             if (lots.IsSuccess && lots.Data is not null) _auctionLotsCount = lots.Data.Count;
+
+            var fc = await Api.GetAffluenceForecastAsync(7);
+            if (fc.IsSuccess) _forecast = fc.Data;
         }
     }
 

@@ -1,6 +1,7 @@
 @page "/tarifs"
 @layout PublicLayout
 @implements IDisposable
+@inject ApiClient Api
 @inject LanguageService L
 
 <PageTitle>@L.T("Public.Pricing")</PageTitle>
@@ -8,28 +9,64 @@
 <section class="np-section">
     <MudText Typo="Typo.h3" GutterBottom="true">@L.T("Public.Pricing")</MudText>
     <MudPaper Elevation="0" Class="np-stitch pa-4 mt-4">
-        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-            <thead>
-                <tr>
-                    <th>@L.T("Public.ServiceHeader")</th>
-                    <th>@L.T("Public.PriceHeader")</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var s in PublicContent.Services)
-                {
+        @if (_prices.Count > 0)
+        {
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
                     <tr>
-                        <td>@(L.IsFrench ? s.TitleFr : s.TitleEn)</td>
-                        <td>@L.T("Public.ComingSoon")</td>
+                        <th>@(L.IsFrench ? "Article" : "Garment")</th>
+                        <th>@L.T("Public.ServiceHeader")</th>
+                        <th style="text-align:right">@L.T("Public.PriceHeader")</th>
                     </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
+                </thead>
+                <tbody>
+                    @foreach (var p in _prices)
+                    {
+                        <tr>
+                            <td><b>@p.GarmentName</b></td>
+                            <td>@p.ServiceName</td>
+                            <td style="text-align:right"><b>@p.BasePrice.ToString("N0") FCFA</b></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>@L.T("Public.ServiceHeader")</th>
+                        <th>@L.T("Public.PriceHeader")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in PublicContent.Services)
+                    {
+                        <tr>
+                            <td>@(L.IsFrench ? s.TitleFr : s.TitleEn)</td>
+                            <td>@L.T("Public.ComingSoon")</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
     </MudPaper>
 </section>
 
 @code {
-    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private List<CatalogPriceDto> _prices = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        var res = await Api.GetPublicCatalogAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _prices = res.Data.Prices.ToList();
+        }
+    }
+
     private void HandleLang() => InvokeAsync(StateHasChanged);
     public void Dispose() => L.OnChange -= HandleLang;
 }

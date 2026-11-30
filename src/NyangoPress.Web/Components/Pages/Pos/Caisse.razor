@@ -1,6 +1,10 @@
 @page "/caisse"
 @implements IDisposable
 @using Microsoft.AspNetCore.Components.Forms
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject PosDraftService PosDraft
+@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 @inject IGarmentRecognizer Recognizer
 @inject ILogger<Caisse> Logger
@@ -30,6 +34,23 @@
             </label>
         </div>
 
+        @if (_services.Count > 0)
+        {
+            <div class="d-flex flex-wrap align-center gap-2 mb-3">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@(L.IsFrench ? "Service par défaut :" : "Default service:")</MudText>
+                @foreach (var svc in _services)
+                {
+                    var service = svc;
+                    <MudButton Size="Size.Small"
+                               Variant="@(service.Code == _selectedServiceCode ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Secondary"
+                               OnClick="@(() => _selectedServiceCode = service.Code)">
+                        @(L.IsFrench ? service.Name : service.NameEn)
+                    </MudButton>
+                }
+            </div>
+        }
+
         @if (_panelOpen)
         {
             <div class="np-photo-panel np-stitch">
@@ -42,7 +63,7 @@
                     {
                         <div class="np-photo-wait">
                             <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                            <span>@(L.IsFrench ? "Analyse en cours…" : "Analyzing photo…")</span>
+                            <span>@(L.IsFrench ? "Analyse serveur en cours…" : "Server analysis running…")</span>
                         </div>
                     }
                     else if (_photoErrorKey is not null)
@@ -52,33 +73,35 @@
                     else if (_suggestions is { Count: > 0 })
                     {
                         <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            @(L.IsFrench ? "Cet habit ressemble à :" : "This garment looks like:")
+                            @(L.IsFrench ? "Analyse serveur — cet habit correspond à :" : "Server analysis — suggested garments:")
                         </MudText>
                         <div class="np-suggestions">
                             @for (var i = 0; i < _suggestions.Count; i++)
                             {
                                 var suggestion = _suggestions[i];
-                                var name = Find(suggestion.GarmentId)?.Name ?? suggestion.GarmentId;
+                                var matched = FindByCode(suggestion.GarmentId);
+                                var label = matched is not null
+                                    ? (L.IsFrench ? matched.Name : matched.NameEn)
+                                    : (suggestion.GarmentName ?? suggestion.GarmentId);
                                 <MudButton Size="Size.Small"
                                            Variant="@(i == 0 ? Variant.Filled : Variant.Outlined)"
                                            Color="Color.Primary"
                                            OnClick="() => PickSuggestion(suggestion)">
-                                    @name · @suggestion.Confidence.ToString("P0")
+                                    @label · @suggestion.Confidence.ToString("P0")
                                 </MudButton>
                             }
                         </div>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
-                            @(L.IsFrench ? "Le caissier confirme toujours le choix." : "Cashier always confirms the final choice.")
-                            @if (Recognizer.IsSimulation)
-                            {
-                                @(L.IsFrench ? " Mode simulation : la reconnaissance réelle viendra du serveur." : " Simulation mode: live recognition will run on the server.")
-                            }
-                        </MudText>
+                        @if (!string.IsNullOrWhiteSpace(_suggestions[0].Note))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+                                @_suggestions[0].Note
+                            </MudText>
+                        }
                     }
                     else
                     {
                         <MudText Typo="Typo.body2" Color="Color.Secondary">
-                            @(L.IsFrench ? "Aucune suggestion. Choisissez l'habit à la main." : "No suggestions found. Pick the garment manually.")
+                            @(L.IsFrench ? "Aucune suggestion. Connectez-vous pour activer l'analyse ou sélectionnez l'habit." : "Sign in to run recognition or select the garment manually.")
                         </MudText>
                     }
                 </div>
@@ -87,7 +110,7 @@
         }
 
         <div class="np-chips">
-            @foreach (var c in FakeGarments.Categories)
+            @foreach (var c in Categories())
             {
                 var category = c;
                 <MudButton Size="Size.Small"
@@ -97,44 +120,55 @@
             }
         </div>
 
-        <div class="np-garments">
-            @foreach (var g in Filtered())
-            {
-                var garment = g;
-                <div class="np-tile @(garment.Id == _highlightId ? "is-suggested" : "")">
-                    <MudPaper Elevation="0" Class="np-garment np-stitch pa-4">
-                        <div class="np-garment-head">
-                            <span class="np-service-icon"><MudIcon Icon="@garment.Icon" /></span>
-                            <MudText Typo="Typo.subtitle1">@garment.Name</MudText>
-                        </div>
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+        }
+        else
+        {
+            <div class="np-garments">
+                @foreach (var g in Filtered())
+                {
+                    var garment = g;
+                    var unitPrice = PriceOf(garment.Code, _selectedServiceCode);
+                    <div class="np-tile @(garment.Code == _highlightCode ? "is-suggested" : "")">
+                        <MudPaper Elevation="0" Class="np-garment np-stitch pa-4">
+                            <div class="np-garment-head">
+                                <span class="np-service-icon"><MudIcon Icon="@ResolveIcon(garment.Icon)" /></span>
+                                <div>
+                                    <MudText Typo="Typo.subtitle1">@(L.IsFrench ? garment.Name : garment.NameEn)</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Primary"><strong>@unitPrice.ToString("N0") FCFA</strong></MudText>
+                                </div>
+                            </div>
 
-                        <div class="np-sizes">
-                            @foreach (var s in garment.Sizes)
-                            {
-                                var size = s;
-                                <button type="button"
-                                        class="np-size @(SizeOf(garment) == size ? "is-on" : "")"
-                                        @onclick="() => SetSize(garment, size)">@size</button>
-                            }
-                        </div>
+                            <div class="np-sizes">
+                                @foreach (var s in SizesFor(garment.Category))
+                                {
+                                    var size = s;
+                                    <button type="button"
+                                            class="np-size @(SizeOf(garment.Code, garment.Category) == size ? "is-on" : "")"
+                                            @onclick="() => SetSize(garment.Code, size)">@size</button>
+                                }
+                            </div>
 
-                        <div class="np-counter">
-                            <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="Size.Small"
-                                           Disabled="@(QtyOf(garment) <= 1)"
-                                           OnClick="() => Change(garment, -1)" />
-                            <span class="np-qty">@QtyOf(garment)</span>
-                            <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small"
-                                           OnClick="() => Change(garment, 1)" />
-                        </div>
+                            <div class="np-counter">
+                                <MudIconButton Icon="@Icons.Material.Filled.Remove" Size="Size.Small"
+                                               Disabled="@(QtyOf(garment.Code) <= 1)"
+                                               OnClick="() => Change(garment.Code, -1)" />
+                                <span class="np-qty">@QtyOf(garment.Code)</span>
+                                <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small"
+                                               OnClick="() => Change(garment.Code, 1)" />
+                            </div>
 
-                        <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
-                                   OnClick="() => Add(garment)">@(L.IsFrench ? "Ajouter" : "Add")</MudButton>
-                    </MudPaper>
-                </div>
-            }
-        </div>
+                            <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary"
+                                       OnClick="() => Add(garment)">@(L.IsFrench ? "Ajouter" : "Add")</MudButton>
+                        </MudPaper>
+                    </div>
+                }
+            </div>
+        }
 
-        @if (!Filtered().Any())
+        @if (!_loading && !Filtered().Any())
         {
             <MudText Color="Color.Secondary">
                 @(L.IsFrench ? "Aucun habit ne correspond à la recherche." : "No garment matches your search.")
@@ -156,8 +190,9 @@
                 var line = l;
                 <div class="np-line">
                     <div>
-                        <strong>@line.Type.Name</strong>
-                        <span class="np-line-size">@line.Size</span>
+                        <strong>@(L.IsFrench ? line.Garment.Name : line.Garment.NameEn)</strong>
+                        <span class="np-line-size">@line.Size · @line.ServiceCode</span>
+                        <div class="mud-typography-caption">@((line.UnitPriceFcfa * line.Qty).ToString("N0")) FCFA</div>
                     </div>
                     <div class="np-line-qty">× @line.Qty</div>
                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
@@ -167,23 +202,26 @@
 
             <MudDivider Class="my-3" />
             <div class="np-total"><span>@L.T("Orders.Items")</span><strong>@TotalItems</strong></div>
-            <div class="np-total"><span>Total</span><span>@(L.IsFrench ? "Calculé par le serveur" : "Calculated by server")</span></div>
+            <div class="np-total"><span>@(L.IsFrench ? "Total estimé" : "Estimated total")</span><strong>@TotalEstimatedFcfa.ToString("N0") FCFA</strong></div>
 
-            <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-2"
-                       Href="/orders/new">@(L.IsFrench ? "Continuer : caisse complète" : "Continue: full POS wizard")</MudButton>
-            <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Primary" Class="mt-2"
-                       OnClick="Next">@(L.IsFrench ? "Aperçu photos et défauts" : "Photos & defects preview")</MudButton>
+            <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-3"
+                       OnClick="ContinueToFullOrder">
+                @(L.IsFrench ? "Continuer : caisse complète" : "Continue: full POS wizard")
+            </MudButton>
         }
     </MudPaper>
 </div>
 
 @code {
     private const long MaxPhotoBytes = 2 * 1024 * 1024;
+    private const string AllCategoriesKey = "Tous";
 
-    private class Line
+    private sealed class Line
     {
-        public required GarmentType Type { get; init; }
+        public required CatalogGarmentDto Garment { get; init; }
+        public required string ServiceCode { get; init; }
         public required string Size { get; init; }
+        public decimal UnitPriceFcfa { get; init; }
         public int Qty { get; set; }
     }
 
@@ -191,22 +229,60 @@
     private readonly Dictionary<string, string> _sizes = new();
     private readonly Dictionary<string, int> _qty = new();
 
-    private string _search = "";
-    private string _category = FakeGarments.AllCategories;
+    private List<CatalogGarmentDto> _garments = [];
+    private List<CatalogServiceDto> _services = [];
+    private Dictionary<(string GarmentCode, string ServiceCode), decimal> _prices = [];
+    private bool _loading = true;
 
-    // Reconnaissance par photo
+    private string _search = "";
+    private string _category = AllCategoriesKey;
+    private string _selectedServiceCode = "WASH_IRON";
+
     private bool _panelOpen;
     private bool _recognizing;
     private string? _photoUrl;
     private string? _photoErrorKey;
-    private string? _highlightId;
+    private string? _highlightCode;
     private IReadOnlyList<GarmentSuggestion>? _suggestions;
 
-    protected override void OnInitialized() => L.OnChange += HandleLang;
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        await LoadCatalogAsync();
+    }
+
     private void HandleLang() => InvokeAsync(StateHasChanged);
     public void Dispose() => L.OnChange -= HandleLang;
 
+    private async Task LoadCatalogAsync()
+    {
+        _loading = true;
+        var res = Session.IsAuthenticated
+            ? await Api.GetCatalogAsync(activeOnly: true)
+            : await Api.GetPublicCatalogAsync();
+
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _garments = res.Data.Garments.ToList();
+            _services = res.Data.Services.ToList();
+            _prices = res.Data.Prices.ToDictionary(p => (p.GarmentCode, p.ServiceCode), p => p.BasePrice);
+            if (_services.Count > 0 && !_services.Any(s => s.Code == _selectedServiceCode))
+                _selectedServiceCode = _services[0].Code;
+        }
+        _loading = false;
+    }
+
+    private IEnumerable<string> Categories()
+        => new[] { AllCategoriesKey }.Concat(_garments.Select(g => g.Category).Distinct());
+
+    private static string[] SizesFor(string category)
+        => category is "Maison" ? ["1 place", "2 places", "Grand"] : ["S", "M", "L", "XL"];
+
     private int TotalItems => _lines.Sum(l => l.Qty);
+    private decimal TotalEstimatedFcfa => _lines.Sum(l => l.UnitPriceFcfa * l.Qty);
+
+    private decimal PriceOf(string garmentCode, string serviceCode)
+        => _prices.TryGetValue((garmentCode, serviceCode), out var p) ? p : 1500m;
 
     private string CategoryLabel(string category) => L.IsFrench
         ? category
@@ -215,9 +291,12 @@
             "Tous" => "All",
             "Hauts" => "Tops",
             "Bas" => "Bottoms",
-            "Costumes & Robes" => "Suits & Dresses",
+            "Ensembles" => "Suits",
+            "Robes" => "Dresses",
+            "Cérémonie" => "Ceremony",
             "Traditionnels" => "Traditional",
             "Maison" => "Home Linen",
+            "Spécial" => "Special",
             _ => category
         };
 
@@ -228,47 +307,70 @@
         _ => L.T("App.ErrorUi")
     };
 
-    private IEnumerable<GarmentType> Filtered() =>
-        FakeGarments.All.Where(g =>
-            (_category == FakeGarments.AllCategories || g.Category == _category) &&
+    private IEnumerable<CatalogGarmentDto> Filtered() =>
+        _garments.Where(g =>
+            (_category == AllCategoriesKey || g.Category == _category) &&
             (string.IsNullOrWhiteSpace(_search) ||
-             g.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)));
+             g.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             g.NameEn.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             g.Code.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)));
 
-    private static GarmentType? Find(string id) => FakeGarments.All.FirstOrDefault(g => g.Id == id);
+    private CatalogGarmentDto? FindByCode(string code) => _garments.FirstOrDefault(g => g.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
 
-    private string SizeOf(GarmentType g) =>
-        _sizes.TryGetValue(g.Id, out var s) ? s : (g.Sizes.Contains("M") ? "M" : g.Sizes[0]);
-
-    private int QtyOf(GarmentType g) => _qty.TryGetValue(g.Id, out var q) ? q : 1;
-
-    private void SetSize(GarmentType g, string size) => _sizes[g.Id] = size;
-
-    private void Change(GarmentType g, int delta) =>
-        _qty[g.Id] = Math.Max(1, QtyOf(g) + delta);
-
-    private void Add(GarmentType g)
+    private string SizeOf(string code, string category)
     {
-        var size = SizeOf(g);
-        var existing = _lines.FirstOrDefault(l => l.Type.Id == g.Id && l.Size == size);
+        if (_sizes.TryGetValue(code, out var s)) return s;
+        var list = SizesFor(category);
+        return list.Contains("M") ? "M" : list[0];
+    }
+
+    private int QtyOf(string code) => _qty.TryGetValue(code, out var q) ? q : 1;
+
+    private void SetSize(string code, string size) => _sizes[code] = size;
+
+    private void Change(string code, int delta) =>
+        _qty[code] = Math.Max(1, QtyOf(code) + delta);
+
+    private void Add(CatalogGarmentDto g)
+    {
+        var size = SizeOf(g.Code, g.Category);
+        var price = PriceOf(g.Code, _selectedServiceCode);
+        var existing = _lines.FirstOrDefault(l => l.Garment.Code == g.Code && l.Size == size && l.ServiceCode == _selectedServiceCode);
         if (existing is null)
         {
-            _lines.Add(new Line { Type = g, Size = size, Qty = QtyOf(g) });
+            _lines.Add(new Line { Garment = g, ServiceCode = _selectedServiceCode, Size = size, UnitPriceFcfa = price, Qty = QtyOf(g.Code) });
         }
         else
         {
-            existing.Qty += QtyOf(g);
+            existing.Qty += QtyOf(g.Code);
         }
-        _qty[g.Id] = 1;
+        _qty[g.Code] = 1;
     }
 
     private void Remove(Line line) => _lines.Remove(line);
 
-    private void Next() =>
-        Snackbar.Add(
-            L.IsFrench
-                ? "Utilisez « Continuer : caisse complète » pour joindre les photos et défauts sur le dépôt."
-                : "Use “Continue: full POS wizard” to attach item photos and defects to the order.",
-            Severity.Info);
+    private void ContinueToFullOrder()
+    {
+        var items = new List<CreateOrderItemRequest>();
+        foreach (var line in _lines)
+        {
+            for (var i = 0; i < line.Qty; i++)
+            {
+                items.Add(new CreateOrderItemRequest(
+                    line.Garment.Code,
+                    line.ServiceCode,
+                    false,
+                    line.Garment.Category == "Maison",
+                    null,
+                    null,
+                    null,
+                    $"Taille: {line.Size}",
+                    null));
+            }
+        }
+        PosDraft.SetPendingItems(items);
+        Nav.NavigateTo("/orders/new");
+    }
 
     private async Task OnPhoto(InputFileChangeEventArgs e)
     {
@@ -294,7 +396,7 @@
             var bytes = buffer.ToArray();
 
             _photoUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(bytes)}";
-            _suggestions = await Recognizer.RecognizeAsync(bytes, "image/jpeg");
+            _suggestions = await Recognizer.RecognizeAsync(bytes, "image/jpeg", file.Name);
         }
         catch (Exception ex)
         {
@@ -309,15 +411,12 @@
 
     private void PickSuggestion(GarmentSuggestion suggestion)
     {
-        var garment = Find(suggestion.GarmentId);
-        if (garment is null)
-        {
-            return;
-        }
+        var garment = FindByCode(suggestion.GarmentId);
+        if (garment is null) return;
 
-        _category = FakeGarments.AllCategories;
-        _search = garment.Name;
-        _highlightId = garment.Id;
+        _category = AllCategoriesKey;
+        _search = L.IsFrench ? garment.Name : garment.NameEn;
+        _highlightCode = garment.Code;
         ClosePanel();
     }
 
@@ -328,4 +427,18 @@
         _photoErrorKey = null;
         _suggestions = null;
     }
+
+    private static string ResolveIcon(string iconName) => iconName switch
+    {
+        "Straighten" => Icons.Material.Filled.Straighten,
+        "DryCleaning" => Icons.Material.Filled.DryCleaning,
+        "Woman" => Icons.Material.Filled.Woman,
+        "AutoAwesome" => Icons.Material.Filled.AutoAwesome,
+        "Style" => Icons.Material.Filled.Style,
+        "WorkOutline" => Icons.Material.Filled.WorkOutline,
+        "Bed" => Icons.Material.Filled.Bed,
+        "Curtains" => Icons.Material.Filled.Curtains,
+        "VerifiedUser" => Icons.Material.Filled.VerifiedUser,
+        _ => Icons.Material.Filled.Checkroom
+    };
 }

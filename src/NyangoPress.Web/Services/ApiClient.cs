@@ -3,12 +3,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.WebUtilities;
+using NyangoPress.Shared.Admin;
 using NyangoPress.Shared.Auctions;
+using NyangoPress.Shared.Catalog;
 using NyangoPress.Shared.Common;
 using NyangoPress.Shared.Customers;
 using NyangoPress.Shared.Delivery;
 using NyangoPress.Shared.Inventory;
 using NyangoPress.Shared.Knowledge;
+using NyangoPress.Shared.Notifications;
 using NyangoPress.Shared.Orders;
 using NyangoPress.Shared.Suppliers;
 using NyangoPress.Shared.Tracking;
@@ -454,5 +457,193 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
             ? new HttpRequestMessage(HttpMethod.Put, $"/api/stain-guide/{id}") { Content = ToJson(request) }
             : new HttpRequestMessage(HttpMethod.Post, "/api/stain-guide") { Content = ToJson(request) };
         return SendAsync<StainGuideDto>(msg);
+    }
+
+    // Catalog & Real Garment Recognition
+    public Task<ApiCallResult<CatalogBundleDto>> GetPublicCatalogAsync()
+        => SendAsync<CatalogBundleDto>(new HttpRequestMessage(HttpMethod.Get, "/api/public/catalog"));
+
+    public Task<ApiCallResult<CatalogBundleDto>> GetCatalogAsync(bool activeOnly = false)
+        => SendAsync<CatalogBundleDto>(new HttpRequestMessage(HttpMethod.Get, $"/api/catalog?activeOnly={activeOnly}"));
+
+    public Task<ApiCallResult<IReadOnlyList<GarmentSuggestionDto>>> RecognizeGarmentAsync(RecognizeGarmentRequest request)
+        => SendAsync<IReadOnlyList<GarmentSuggestionDto>>(new HttpRequestMessage(HttpMethod.Post, "/api/catalog/recognize-garment") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<CatalogGarmentDto>> SaveCatalogGarmentAsync(Guid? id, UpsertCatalogGarmentRequest request)
+        => SendAsync<CatalogGarmentDto>(id.HasValue
+            ? new HttpRequestMessage(HttpMethod.Put, $"/api/catalog/garments/{id}") { Content = ToJson(request) }
+            : new HttpRequestMessage(HttpMethod.Post, "/api/catalog/garments") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<CatalogServiceDto>> SaveCatalogServiceAsync(Guid? id, UpsertCatalogServiceRequest request)
+        => SendAsync<CatalogServiceDto>(id.HasValue
+            ? new HttpRequestMessage(HttpMethod.Put, $"/api/catalog/services/{id}") { Content = ToJson(request) }
+            : new HttpRequestMessage(HttpMethod.Post, "/api/catalog/services") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<CatalogPriceDto>> SaveCatalogPriceAsync(UpsertCatalogPriceRequest request)
+        => SendAsync<CatalogPriceDto>(new HttpRequestMessage(HttpMethod.Put, "/api/catalog/prices") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<CatalogPromotionDto>> SaveCatalogPromotionAsync(Guid? id, UpsertCatalogPromotionRequest request)
+        => SendAsync<CatalogPromotionDto>(id.HasValue
+            ? new HttpRequestMessage(HttpMethod.Put, $"/api/catalog/promotions/{id}") { Content = ToJson(request) }
+            : new HttpRequestMessage(HttpMethod.Post, "/api/catalog/promotions") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<CatalogSurchargeDto>> SaveCatalogSurchargeAsync(Guid? id, UpsertCatalogSurchargeRequest request)
+        => SendAsync<CatalogSurchargeDto>(id.HasValue
+            ? new HttpRequestMessage(HttpMethod.Put, $"/api/catalog/surcharges/{id}") { Content = ToJson(request) }
+            : new HttpRequestMessage(HttpMethod.Post, "/api/catalog/surcharges") { Content = ToJson(request) });
+
+    // Notifications & Real Campaigns
+    public sealed record UnreadCountResponse(int Count);
+    public sealed record OutboxFlushResponse(int PendingBefore, int PendingAfter, int Processed);
+
+    public Task<ApiCallResult<IReadOnlyList<InAppAlertDto>>> GetMyNotificationsAsync(bool unreadOnly = false, int take = 30)
+        => SendAsync<IReadOnlyList<InAppAlertDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/me/notifications?unreadOnly={unreadOnly}&take={take}"));
+
+    public Task<ApiCallResult<UnreadCountResponse>> GetUnreadNotificationCountAsync()
+        => SendAsync<UnreadCountResponse>(new HttpRequestMessage(HttpMethod.Get, "/api/me/notifications/unread-count"));
+
+    public Task<ApiCallResult<bool>> MarkNotificationReadAsync(Guid id)
+        => SendAsync<bool>(new HttpRequestMessage(HttpMethod.Post, $"/api/me/notifications/{id}/read"));
+
+    public Task<ApiCallResult<object>> MarkAllNotificationsReadAsync()
+        => SendAsync<object>(new HttpRequestMessage(HttpMethod.Post, "/api/me/notifications/read-all"));
+
+    public Task<ApiCallResult<IReadOnlyList<OutboxMessageDto>>> GetOutboxMessagesAsync(string? status = null, int take = 60)
+    {
+        var url = string.IsNullOrWhiteSpace(status)
+            ? $"/api/notifications/messages?take={take}"
+            : $"/api/notifications/messages?status={Uri.EscapeDataString(status)}&take={take}";
+        return SendAsync<IReadOnlyList<OutboxMessageDto>>(new HttpRequestMessage(HttpMethod.Get, url));
+    }
+
+    public Task<ApiCallResult<object>> ResendOutboxMessageAsync(Guid id)
+        => SendAsync<object>(new HttpRequestMessage(HttpMethod.Post, $"/api/notifications/messages/{id}/resend"));
+
+    public Task<ApiCallResult<OutboxFlushResponse>> ProcessOutboxNowAsync()
+        => SendAsync<OutboxFlushResponse>(new HttpRequestMessage(HttpMethod.Post, "/api/notifications/process-outbox"));
+
+    public Task<ApiCallResult<object>> SendTestNotificationAsync(SendTestDispatchRequest request)
+        => SendAsync<object>(new HttpRequestMessage(HttpMethod.Post, "/api/notifications/test") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<CampaignSummaryDto>> GetCampaignSummaryAsync()
+        => SendAsync<CampaignSummaryDto>(new HttpRequestMessage(HttpMethod.Get, "/api/campaigns/summary"));
+
+    public Task<ApiCallResult<ReminderConfigDto>> SaveCampaignRemindersAsync(SaveReminderConfigRequest request)
+        => SendAsync<ReminderConfigDto>(new HttpRequestMessage(HttpMethod.Put, "/api/campaigns/reminders") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<OutboxRunResultDto>> RunCampaignRemindersNowAsync()
+        => SendAsync<OutboxRunResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/campaigns/reminders/run"));
+
+    public Task<ApiCallResult<SendCampaignResultDto>> SendCampaignAsync(SendCampaignRequest request)
+        => SendAsync<SendCampaignResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/campaigns/send") { Content = ToJson(request) });
+
+    // Equipment & Forecast
+    public Task<ApiCallResult<IReadOnlyList<EquipmentItemDto>>> GetEquipmentAsync(bool includeInactive = false)
+        => SendAsync<IReadOnlyList<EquipmentItemDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/equipment?includeInactive={includeInactive}"));
+
+    public Task<ApiCallResult<IReadOnlyList<EquipmentItemDto>>> GetEquipmentMaintenanceDueAsync(int withinDays = 7)
+        => SendAsync<IReadOnlyList<EquipmentItemDto>>(new HttpRequestMessage(HttpMethod.Get, $"/api/equipment/maintenance-due?withinDays={withinDays}"));
+
+    public Task<ApiCallResult<EquipmentItemDto>> SaveEquipmentAsync(Guid? id, SaveEquipmentDto request)
+        => SendAsync<EquipmentItemDto>(id.HasValue
+            ? new HttpRequestMessage(HttpMethod.Put, $"/api/equipment/{id}") { Content = ToJson(request) }
+            : new HttpRequestMessage(HttpMethod.Post, "/api/equipment") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<EquipmentItemDto>> RecordEquipmentMaintenanceAsync(Guid id, RecordMaintenanceDto request)
+        => SendAsync<EquipmentItemDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/equipment/{id}/maintenances") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<AffluenceForecastViewDto>> GetAffluenceForecastAsync(int days = 7)
+        => SendAsync<AffluenceForecastViewDto>(new HttpRequestMessage(HttpMethod.Get, $"/api/forecast/affluence?days={days}"));
+
+    // Inventory Tools (Reorder & Physical Inventory Sessions)
+    public sealed record CreatePoIdsResponse(IReadOnlyList<Guid> PurchaseOrderIds);
+
+    public Task<ApiCallResult<IReadOnlyList<ReorderSuggestionViewDto>>> GetReorderSuggestionsAsync()
+        => SendAsync<IReadOnlyList<ReorderSuggestionViewDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/stock/reorder-suggestions"));
+
+    public Task<ApiCallResult<CreatePoIdsResponse>> CreateReorderPurchaseOrdersAsync()
+        => SendAsync<CreatePoIdsResponse>(new HttpRequestMessage(HttpMethod.Post, "/api/stock/reorder-suggestions/purchase-orders"));
+
+    public Task<ApiCallResult<IReadOnlyList<InventorySessionSummaryViewDto>>> GetInventorySessionsAsync()
+        => SendAsync<IReadOnlyList<InventorySessionSummaryViewDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/inventories"));
+
+    public Task<ApiCallResult<InventorySessionDetailViewDto>> GetInventorySessionAsync(Guid id)
+        => SendAsync<InventorySessionDetailViewDto>(new HttpRequestMessage(HttpMethod.Get, $"/api/inventories/{id}"));
+
+    public Task<ApiCallResult<InventorySessionDetailViewDto>> StartInventorySessionAsync(string? notes = null)
+        => SendAsync<InventorySessionDetailViewDto>(new HttpRequestMessage(HttpMethod.Post, "/api/inventories") { Content = ToJson(new { Notes = notes }) });
+
+    public Task<ApiCallResult<InventorySessionDetailViewDto>> RecordInventoryCountsAsync(Guid id, IReadOnlyList<InventoryCountInputDto> counts)
+        => SendAsync<InventorySessionDetailViewDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/inventories/{id}/counts") { Content = ToJson(counts) });
+
+    public Task<ApiCallResult<InventorySessionDetailViewDto>> ValidateInventorySessionAsync(Guid id)
+        => SendAsync<InventorySessionDetailViewDto>(new HttpRequestMessage(HttpMethod.Post, $"/api/inventories/{id}/validate"));
+
+    public Task<ApiCallResult<bool>> CancelInventorySessionAsync(Guid id)
+        => SendAsync<bool>(new HttpRequestMessage(HttpMethod.Post, $"/api/inventories/{id}/cancel"));
+
+    // Employees & Profile
+    public Task<ApiCallResult<PagedResult<EmployeeListDto>>> GetEmployeesAsync(string? search = null, string? role = null, int page = 1, int pageSize = 50)
+    {
+        var url = QueryHelpers.AddQueryString("/api/employees", new Dictionary<string, string?>
+        {
+            ["search"] = search,
+            ["role"] = role,
+            ["page"] = page.ToString(),
+            ["pageSize"] = pageSize.ToString()
+        });
+        return SendAsync<PagedResult<EmployeeListDto>>(new HttpRequestMessage(HttpMethod.Get, url));
+    }
+
+    public Task<ApiCallResult<CreateEmployeeResultDto>> CreateEmployeeAsync(CreateEmployeeDto request)
+        => SendAsync<CreateEmployeeResultDto>(new HttpRequestMessage(HttpMethod.Post, "/api/employees") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<EmployeeDetailDto>> UpdateEmployeeAsync(Guid id, UpdateEmployeeDto request)
+        => SendAsync<EmployeeDetailDto>(new HttpRequestMessage(HttpMethod.Put, $"/api/employees/{id}") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<bool>> SetEmployeeActiveAsync(Guid id, bool active)
+        => SendAsync<bool>(new HttpRequestMessage(HttpMethod.Post, $"/api/employees/{id}/{(active ? "activate" : "deactivate")}"));
+
+    public Task<ApiCallResult<ProfileViewDto>> GetMyProfileAsync()
+        => SendAsync<ProfileViewDto>(new HttpRequestMessage(HttpMethod.Get, "/api/profile"));
+
+    public Task<ApiCallResult<ProfileViewDto>> UpdateMyProfileAsync(UpdateProfileDto request)
+        => SendAsync<ProfileViewDto>(new HttpRequestMessage(HttpMethod.Put, "/api/profile") { Content = ToJson(request) });
+
+    // Settings & Audit
+    public Task<ApiCallResult<PublicCompanyDto>> GetPublicCompanyAsync()
+        => SendAsync<PublicCompanyDto>(new HttpRequestMessage(HttpMethod.Get, "/api/public/company"));
+
+    public Task<ApiCallResult<IReadOnlyList<SettingItemDto>>> GetSettingsAsync()
+        => SendAsync<IReadOnlyList<SettingItemDto>>(new HttpRequestMessage(HttpMethod.Get, "/api/settings"));
+
+    public Task<ApiCallResult<IReadOnlyList<SettingItemDto>>> UpdateSettingsAsync(UpdateSettingsDto request)
+        => SendAsync<IReadOnlyList<SettingItemDto>>(new HttpRequestMessage(HttpMethod.Put, "/api/settings") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<PagedResult<AuditLogItemDto>>> GetAuditLogsAsync(string? search = null, string? action = null, int page = 1, int pageSize = 50)
+    {
+        var url = QueryHelpers.AddQueryString("/api/audit", new Dictionary<string, string?>
+        {
+            ["search"] = search,
+            ["action"] = action,
+            ["page"] = page.ToString(),
+            ["pageSize"] = pageSize.ToString()
+        });
+        return SendAsync<PagedResult<AuditLogItemDto>>(new HttpRequestMessage(HttpMethod.Get, url));
+    }
+
+    public Task<ApiCallResult<IReadOnlyList<string>>> GetAuditActionsAsync()
+        => SendAsync<IReadOnlyList<string>>(new HttpRequestMessage(HttpMethod.Get, "/api/audit/actions"));
+
+    public async Task<byte[]?> DownloadAuditCsvAsync(string? search = null, string? action = null)
+    {
+        ApplyAuth();
+        var url = QueryHelpers.AddQueryString("/api/audit/export", new Dictionary<string, string?>
+        {
+            ["search"] = search,
+            ["action"] = action
+        });
+        var resp = await http.GetAsync(url);
+        return resp.IsSuccessStatusCode ? await resp.Content.ReadAsByteArrayAsync() : null;
     }
 }

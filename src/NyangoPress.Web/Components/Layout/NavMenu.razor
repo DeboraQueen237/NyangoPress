@@ -22,6 +22,7 @@
             <MudNavLink Href="/caisse" Icon="@Icons.Material.Filled.Checkroom">@L.T("Nav.PosCatalog")</MudNavLink>
             <MudNavLink Href="/orders" Icon="@Icons.Material.Filled.ReceiptLong">@L.T("Nav.Orders")</MudNavLink>
             <MudNavLink Href="/customers" Icon="@Icons.Material.Filled.People">@L.T("Nav.Customers")</MudNavLink>
+            <MudNavLink Href="/catalog" Icon="@Icons.Material.Filled.Sell">@L.T("Nav.Catalog")</MudNavLink>
         </MudNavGroup>
     }
 
@@ -31,6 +32,10 @@
             <MudNavLink Href="/production" Icon="@Icons.Material.Filled.ViewKanban">@L.T("Nav.Production")</MudNavLink>
             <MudNavLink Href="/storage" Icon="@Icons.Material.Filled.Inventory2">@L.T("Nav.Storage")</MudNavLink>
             <MudNavLink Href="/stain-guide" Icon="@Icons.Material.Filled.AutoFixHigh">@L.T("Nav.StainGuide")</MudNavLink>
+            @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager))
+            {
+                <MudNavLink Href="/equipment" Icon="@Icons.Material.Filled.Build">@L.T("Nav.Equipment")</MudNavLink>
+            }
         </MudNavGroup>
     }
 
@@ -58,11 +63,21 @@
 
     @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin, Roles.Manager))
     {
-        <MudNavLink Href="/auctions" Icon="@Icons.Material.Filled.Gavel">@L.T("Nav.Auctions")</MudNavLink>
-        <MudNavLink Href="/campagnes" Icon="@Icons.Material.Filled.Campaign">@L.T("Nav.Campaigns")</MudNavLink>
+        <MudNavGroup Title="@L.T("Nav.GroupAdmin")" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="false">
+            <MudNavLink Href="/auctions" Icon="@Icons.Material.Filled.Gavel">@L.T("Nav.Auctions")</MudNavLink>
+            <MudNavLink Href="/campagnes" Icon="@Icons.Material.Filled.Campaign">@L.T("Nav.Campaigns")</MudNavLink>
+            <MudNavLink Href="/notifications" Icon="@Icons.Material.Filled.Notifications">@L.T("Nav.Notifications")</MudNavLink>
+            <MudNavLink Href="/employees" Icon="@Icons.Material.Filled.Badge">@L.T("Nav.Employees")</MudNavLink>
+            @if (!Session.IsAuthenticated || Session.HasAnyRole(Roles.Admin))
+            {
+                <MudNavLink Href="/settings" Icon="@Icons.Material.Filled.Settings">@L.T("Nav.Settings")</MudNavLink>
+                <MudNavLink Href="/audit" Icon="@Icons.Material.Filled.Policy">@L.T("Nav.Audit")</MudNavLink>
+            }
+        </MudNavGroup>
     }
 
     <MudDivider Class="my-2" Style="border-color:rgba(255,255,255,0.12);" />
+    <MudNavLink Href="/profile" Icon="@Icons.Material.Filled.AccountCircle">@L.T("Nav.Profile")</MudNavLink>
     <MudNavLink Href="/suivi" Icon="@Icons.Material.Filled.TrackChanges">@L.T("Nav.PublicPortal")</MudNavLink>
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Public">@L.T("Nav.PublicSite")</MudNavLink>
     <MudNavLink Href="/login" Icon="@Icons.Material.Filled.SwitchAccount">@L.T("Nav.Login")</MudNavLink>

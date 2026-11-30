@@ -1,6 +1,7 @@
 @page "/contact"
 @layout PublicLayout
 @implements IDisposable
+@inject ApiClient Api
 @inject LanguageService L
 
 <PageTitle>@L.T("Public.Contact")</PageTitle>
@@ -11,23 +12,41 @@
         <MudPaper Elevation="0" Class="np-stitch pa-5">
             <MudIcon Icon="@Icons.Material.Filled.Place" />
             <MudText Typo="Typo.h6" Class="mt-2">@L.T("Public.Address")</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Public.ToConfigure")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @(string.IsNullOrWhiteSpace(_company?.Address) ? L.T("Public.ToConfigure") : _company.Address)
+            </MudText>
         </MudPaper>
         <MudPaper Elevation="0" Class="np-stitch pa-5">
             <MudIcon Icon="@Icons.Material.Filled.Phone" />
             <MudText Typo="Typo.h6" Class="mt-2">@L.T("Public.PhoneWhatsApp")</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Public.ToConfigure")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @(string.IsNullOrWhiteSpace(_company?.Phone) ? L.T("Public.ToConfigure") : _company.Phone)
+                @if (!string.IsNullOrWhiteSpace(_company?.Email))
+                {
+                    <br />@_company.Email
+                }
+            </MudText>
         </MudPaper>
         <MudPaper Elevation="0" Class="np-stitch pa-5">
             <MudIcon Icon="@Icons.Material.Filled.Schedule" />
             <MudText Typo="Typo.h6" Class="mt-2">@L.T("Public.Hours")</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L.T("Public.ToConfigure")</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @(L.IsFrench ? "Lun - Sam : 07h30 - 19h30" : "Mon - Sat: 07:30 AM - 07:30 PM")
+            </MudText>
         </MudPaper>
     </div>
 </section>
 
 @code {
-    protected override void OnInitialized() => L.OnChange += HandleLang;
+    private PublicCompanyDto? _company;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        var res = await Api.GetPublicCompanyAsync();
+        if (res.IsSuccess) _company = res.Data;
+    }
+
     private void HandleLang() => InvokeAsync(StateHasChanged);
     public void Dispose() => L.OnChange -= HandleLang;
 }

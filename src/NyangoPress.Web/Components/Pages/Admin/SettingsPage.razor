@@ -1,0 +1,100 @@
+@page "/settings"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress — @L.T("Nav.Settings")</PageTitle>
+
+<NpPageHeader Title="@(L.IsFrench ? "Paramètres de l'Entreprise" : "Company Settings")"
+              Subtitle="@(L.IsFrench ? "Identité du pressing, devise, TVA, pied de ticket et délai d'articles non réclamés" : "Business identity, currency, tax rate, receipt footer & unclaimed rules")"
+              Icon="@Icons.Material.Filled.Settings" />
+
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
+    </MudAlert>
+}
+else if (!Session.HasAnyRole(Roles.Admin))
+{
+    <MudAlert Severity="Severity.Info">@(L.IsFrench ? "Accès réservé à l'Administrateur." : "Restricted to Administrator role.")</MudAlert>
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <NpCard Title="@(L.IsFrench ? "Configuration générale" : "General Configuration")" Icon="@Icons.Material.Filled.Tune">
+        <MudGrid>
+            @foreach (var item in _items.Where(i => !i.ReadOnly))
+            {
+                var key = item.Key;
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string"
+                                  Value="@_values[key]"
+                                  ValueChanged="@(v => _values[key] = v)"
+                                  Label="@($"{item.Category} · {item.Label}")"
+                                  Variant="Variant.Outlined"
+                                  Class="mb-2" />
+                </MudItem>
+            }
+        </MudGrid>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveAsync">
+            @L.T("Common.Save")
+        </MudButton>
+    </NpCard>
+}
+
+@code {
+    private List<SettingItemDto> _items = [];
+    private Dictionary<string, string?> _values = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        Session.OnChange += HandleSession;
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin)) await LoadAsync();
+        else _loading = false;
+    }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    private async void HandleSession()
+    {
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin)) await InvokeAsync(LoadAsync);
+        else await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.OnChange -= HandleLang;
+        Session.OnChange -= HandleSession;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var res = await Api.GetSettingsAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _items = res.Data.ToList();
+            _values = _items.Where(i => !i.ReadOnly).ToDictionary(i => i.Key, i => (string?)i.Value);
+        }
+        _loading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SaveAsync()
+    {
+        var res = await Api.UpdateSettingsAsync(new UpdateSettingsDto(_values));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.IsFrench ? "Paramètres enregistrés." : "Settings saved.", Severity.Success);
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+}

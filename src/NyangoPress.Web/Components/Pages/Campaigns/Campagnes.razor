@@ -1,316 +1,365 @@
 @page "/campagnes"
 @implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
 @inject ISnackbar Snackbar
 @inject LanguageService L
 
 <PageTitle>@L.T("Nav.Campaigns")</PageTitle>
 
-<MudText Typo="Typo.h4" GutterBottom="true">
-    @(L.IsFrench ? "Messages automatiques aux clients" : "Automated Customer Messages")
-</MudText>
-
-<MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
-    @(L.IsFrench
-        ? "Mode simulation : aucun message n'est envoyé. L'envoi réel passera par le moteur de notifications, qui respecte les canaux et le consentement de chaque client."
-        : "Simulation mode: no messages are actually sent. Live delivery runs through the notification engine and respects customer channel consent.")
-</MudAlert>
-
-<div class="np-camp">
-    <div>
-        @* ---------- Rappels de retrait ---------- *@
-        <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
-            <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Rappel de retrait" : "Pickup Reminders")</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench
-                    ? "Envoyé automatiquement quand les vêtements sont terminés, tant que la commande n'est pas livrée."
-                    : "Sent automatically once garments are ready until the order is picked up or delivered.")
-            </MudText>
-
-            <div class="np-switches">
-                @foreach (var r in _rules)
-                {
-                    var rule = r;
-                    <MudSwitch T="bool" @bind-Value="rule.Enabled" Color="Color.Primary" Label="@(L.IsFrench ? rule.Fr : rule.En)" />
-                }
-            </div>
-
-            <MudTimePicker Label="@(L.IsFrench ? "Heure d'envoi" : "Send time")" @bind-Time="_remindTime" Class="mt-3" />
-
-            <MudTextField @bind-Value="_remindText"
-                          Label="Message"
-                          Lines="4"
-                          Immediate="true"
-                          Variant="Variant.Outlined"
-                          HelperText="@(L.IsFrench ? "Variables : {nom}, {ticket}, {date}" : "Variables: {nom}, {ticket}, {date}")"
-                          Class="mt-3" />
-
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveReminders">
-                @(L.IsFrench ? "Enregistrer les rappels" : "Save reminders")
-            </MudButton>
-        </MudPaper>
-
-        @* ---------- Promotion ---------- *@
-        <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
-            <MudText Typo="Typo.h6" GutterBottom="true">
-                @(L.IsFrench ? "Promotion, publicité ou réduction" : "Promotion, Campaign or Discount")
-            </MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                @(L.IsFrench
-                    ? "Seuls les clients qui ont accepté de recevoir des offres sont contactés. Chaque message contient la façon de se désinscrire."
-                    : "Only customers who opted in to marketing messages are contacted. Every message includes an opt-out instruction.")
-            </MudText>
-
-            <MudSelect T="string" @bind-Value="_promoCode" Label="@(L.IsFrench ? "Promotion à annoncer" : "Promotion to announce")" Variant="Variant.Outlined" Class="mb-3">
-                @foreach (var p in Promos)
-                {
-                    <MudSelectItem T="string" Value="@p.Code">@p.Code · @(L.IsFrench ? p.Fr : p.En) (@p.Reduction)</MudSelectItem>
-                }
-            </MudSelect>
-
-            <MudSelect T="string" @bind-Value="_audienceCode" Label="@(L.IsFrench ? "Destinataires" : "Target audience")" Variant="Variant.Outlined" Class="mb-3">
-                @foreach (var a in Audiences)
-                {
-                    <MudSelectItem T="string" Value="@a.Code">@(L.IsFrench ? a.Fr : a.En)</MudSelectItem>
-                }
-            </MudSelect>
-
-            <MudText Typo="Typo.subtitle2">@(L.IsFrench ? "Canaux" : "Channels")</MudText>
-            <div class="np-switches mb-3">
-                <MudCheckBox T="bool" @bind-Value="_whatsApp" Label="WhatsApp" />
-                <MudCheckBox T="bool" @bind-Value="_sms" Label="SMS" />
-                <MudCheckBox T="bool" @bind-Value="_email" Label="E-mail" />
-            </div>
-
-            <MudTextField @bind-Value="_promoText"
-                          Label="Message"
-                          Lines="4"
-                          Immediate="true"
-                          Variant="Variant.Outlined"
-                          HelperText="@(L.IsFrench ? "Variables : {nom}, {code}, {reduction}, {date_fin}" : "Variables: {nom}, {code}, {reduction}, {date_fin}")" />
-
-            <MudSwitch T="bool" @bind-Value="_later" Color="Color.Primary" Label="@(L.IsFrench ? "Programmer l'envoi" : "Schedule delivery")" Class="mt-3" />
-            @if (_later)
-            {
-                <div class="np-when">
-                    <MudDatePicker Label="Date" @bind-Date="_date" MinDate="DateTime.Today" />
-                    <MudTimePicker Label="@(L.IsFrench ? "Heure" : "Time")" @bind-Time="_time" />
-                </div>
-            }
-
-            @if (_errorKey is not null)
-            {
-                <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@ErrorText(_errorKey)</MudAlert>
-            }
-
-            <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-3" OnClick="SendCampaign">
-                @(_later
-                    ? (L.IsFrench ? "Programmer la campagne" : "Schedule campaign")
-                    : (L.IsFrench ? "Envoyer la campagne" : "Send campaign"))
-            </MudButton>
-        </MudPaper>
-
-        @* ---------- Campagnes de cette session ---------- *@
-        @if (_campaigns.Count > 0)
+<NpPageHeader Title="@(L.IsFrench ? "Campagnes & Rappels Automatiques" : "Campaigns & Automated Reminders")"
+              Subtitle="@(L.IsFrench ? "Envoi réel via Hangfire, Mailpit (Email / WhatsApp / SMS) et moteur Outbox PostgreSQL" : "Real delivery via Hangfire, Mailpit (Email / WhatsApp / SMS) and PostgreSQL Outbox")"
+              Icon="@Icons.Material.Filled.Campaign">
+    <Actions>
+        @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
         {
-            <MudPaper Elevation="0" Class="np-stitch pa-4">
-                <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Campagnes" : "Campaigns")</MudText>
-                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                    <thead>
-                        <tr>
-                            <th>@(L.IsFrench ? "Promotion" : "Promotion")</th>
-                            <th>@(L.IsFrench ? "Destinataires" : "Audience")</th>
-                            <th>@(L.IsFrench ? "Canaux" : "Channels")</th>
-                            <th>@(L.IsFrench ? "Envoi" : "Delivery")</th>
-                            <th>@L.T("Common.Status")</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var c in _campaigns)
-                        {
-                            <tr><td>@c.Title</td><td>@c.Audience</td><td>@c.Channels</td><td>@c.When</td><td>@c.Status</td></tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </MudPaper>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">
+                @L.T("Common.Refresh")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="_runningReminders" OnClick="RunRemindersNowAsync">
+                @(L.IsFrench ? "Exécuter rappels maintenant" : "Run reminders now")
+            </MudButton>
         }
+    </Actions>
+</NpPageHeader>
+
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
+    </MudAlert>
+}
+else if (!Session.HasAnyRole(Roles.Admin, Roles.Manager))
+{
+    <MudAlert Severity="Severity.Info" Class="mb-4">@L.T("Auctions.AdminOnly")</MudAlert>
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+}
+else
+{
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" sm="4">
+            <NpKpiCard Label="@(L.IsFrench ? "File Outbox (En attente)" : "Outbox Queue (Pending)")"
+                       Value="@((_summary?.PendingOutboxCount ?? 0).ToString())"
+                       Icon="@Icons.Material.Filled.ScheduleSend"
+                       Color="Color.Info" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <NpKpiCard Label="@(L.IsFrench ? "Messages expédiés" : "Dispatched Messages")"
+                       Value="@((_summary?.SentOutboxCount ?? 0).ToString())"
+                       Icon="@Icons.Material.Filled.MarkEmailRead"
+                       Color="Color.Success" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <NpKpiCard Label="@(L.IsFrench ? "Moteur Hangfire / SMTP" : "Hangfire / SMTP Engine")"
+                       Value="@(_reminders.IsEngineActive ? (L.IsFrench ? "Actif" : "Live") : "Fake")"
+                       Icon="@Icons.Material.Filled.Bolt"
+                       Color="@(_reminders.IsEngineActive ? Color.Success : Color.Warning)" />
+        </MudItem>
+    </MudGrid>
+
+    <div class="np-camp">
+        <div>
+            @* ---------- Rappels de retrait ---------- *@
+            <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Rappel de retrait (Hangfire)" : "Pickup Reminders (Hangfire)")</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                    @(L.IsFrench
+                        ? "Configuration enregistrée en base PostgreSQL et exécutée automatiquement par Hangfire."
+                        : "Stored in PostgreSQL Settings and automatically executed by Hangfire jobs.")
+                </MudText>
+
+                <div class="np-switches">
+                    @foreach (var r in _rules)
+                    {
+                        var rule = r;
+                        <MudSwitch T="bool" @bind-Value="rule.Enabled" Color="Color.Primary" Label="@(L.IsFrench ? rule.LabelFr : rule.LabelEn)" />
+                    }
+                </div>
+
+                <MudTimePicker Label="@(L.IsFrench ? "Heure d'envoi" : "Send time")" @bind-Time="_remindTime" Class="mt-3" />
+
+                <MudTextField @bind-Value="_remindText"
+                              Label="Message"
+                              Lines="3"
+                              Immediate="true"
+                              Variant="Variant.Outlined"
+                              HelperText="@(L.IsFrench ? "Variables : {nom}, {ticket}, {date}" : "Variables: {nom}, {ticket}, {date}")"
+                              Class="mt-3" />
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_savingReminders" OnClick="SaveRemindersAsync">
+                        @(L.IsFrench ? "Enregistrer la configuration" : "Save configuration")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Disabled="_runningReminders" OnClick="RunRemindersNowAsync">
+                        @(L.IsFrench ? "Déclencher maintenant" : "Run job now")
+                    </MudButton>
+                </div>
+            </MudPaper>
+
+            @* ---------- Promotion ---------- *@
+            <MudPaper Elevation="0" Class="np-stitch pa-4 mb-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">
+                    @(L.IsFrench ? "Nouvelle campagne promotionnelle réelle" : "New Live Promotional Campaign")
+                </MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                    @(L.IsFrench
+                        ? "Envoie un message réel aux clients consentants via WhatsApp, SMS et E-mail (avec respect automatique des désabonnements)."
+                        : "Dispatches real messages to opted-in PostgreSQL customers via WhatsApp, SMS, and Email.")
+                </MudText>
+
+                <MudSelect T="string" @bind-Value="_promoCode" Label="@(L.IsFrench ? "Promotion du catalogue" : "Catalog promotion")" Variant="Variant.Outlined" Class="mb-3">
+                    @foreach (var p in _promos)
+                    {
+                        <MudSelectItem T="string" Value="@p.Code">@p.Code · @p.Name (@p.DiscountLabel)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudSelect T="string" @bind-Value="_audienceCode" Label="@(L.IsFrench ? "Segment clients" : "Customer segment")" Variant="Variant.Outlined" Class="mb-3">
+                    @foreach (var a in _audiences)
+                    {
+                        <MudSelectItem T="string" Value="@a.Code">@(L.IsFrench ? a.LabelFr : a.LabelEn) (@a.CustomerCount)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.subtitle2">@(L.IsFrench ? "Canaux d'envoi" : "Delivery channels")</MudText>
+                <div class="np-switches mb-3">
+                    <MudCheckBox T="bool" @bind-Value="_whatsApp" Label="WhatsApp" />
+                    <MudCheckBox T="bool" @bind-Value="_sms" Label="SMS" />
+                    <MudCheckBox T="bool" @bind-Value="_email" Label="E-mail" />
+                </div>
+
+                <MudTextField @bind-Value="_promoText"
+                              Label="Message"
+                              Lines="4"
+                              Immediate="true"
+                              Variant="Variant.Outlined"
+                              HelperText="@(L.IsFrench ? "Variables : {nom}, {code}, {reduction}, {date_fin}" : "Variables: {nom}, {code}, {reduction}, {date_fin}")" />
+
+                <MudSwitch T="bool" @bind-Value="_later" Color="Color.Primary" Label="@(L.IsFrench ? "Programmer l'envoi (Hangfire)" : "Schedule send (Hangfire)")" Class="mt-3" />
+                @if (_later)
+                {
+                    <div class="np-when">
+                        <MudDatePicker Label="Date" @bind-Date="_date" MinDate="DateTime.Today" />
+                        <MudTimePicker Label="@(L.IsFrench ? "Heure" : "Time")" @bind-Time="_time" />
+                    </div>
+                }
+
+                @if (_errorText is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_errorText</MudAlert>
+                }
+
+                <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Class="mt-3" Disabled="_sending" OnClick="SendCampaignAsync">
+                    @(_later
+                        ? (L.IsFrench ? "Planifier l'envoi réel" : "Schedule real dispatch")
+                        : (L.IsFrench ? "Envoyer maintenant" : "Send campaign now"))
+                </MudButton>
+            </MudPaper>
+
+            @* ---------- Historique des campagnes persistées ---------- *@
+            @if (_history.Count > 0)
+            {
+                <MudPaper Elevation="0" Class="np-stitch pa-4">
+                    <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Campagnes envoyées" : "Dispatched Campaigns")</MudText>
+                    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                        <thead>
+                            <tr>
+                                <th>Promotion</th>
+                                <th>@(L.IsFrench ? "Cible" : "Segment")</th>
+                                <th>@(L.IsFrench ? "Canaux" : "Channels")</th>
+                                <th>@(L.IsFrench ? "Messages en file" : "Queued")</th>
+                                <th>@L.T("Common.Status")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in _history)
+                            {
+                                <tr>
+                                    <td><b>@c.PromoCode</b> · @c.PromoLabel</td>
+                                    <td>@c.AudienceLabel</td>
+                                    <td>@c.Channels</td>
+                                    <td>@c.QueuedCount / @c.TargetCount</td>
+                                    <td>@c.Status (@c.ScheduledOrSentAt.ToLocalTime().ToString("dd/MM HH:mm"))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+            }
+        </div>
+
+        @* ---------- Aperçu ---------- *@
+        <div class="np-camp-side">
+            <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Aperçu rendu" : "Live Preview")</MudText>
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@(L.IsFrench ? "Rappel de retrait" : "Pickup reminder")</MudText>
+            <div class="np-bubble">@Fill(_remindText)</div>
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-4">Promotion</MudText>
+            <div class="np-bubble">@Fill(_promoText)@("\n\n")@(L.IsFrench ? "Répondez STOP pour ne plus recevoir nos offres." : "Reply STOP to unsubscribe from promotional messages.")</div>
+        </div>
     </div>
-
-    @* ---------- Aperçu ---------- *@
-    <div class="np-camp-side">
-        <MudText Typo="Typo.h6" GutterBottom="true">@(L.IsFrench ? "Aperçu" : "Preview")</MudText>
-
-        <MudText Typo="Typo.caption" Color="Color.Secondary">@(L.IsFrench ? "Rappel de retrait" : "Pickup reminder")</MudText>
-        <div class="np-bubble">@Fill(_remindText)</div>
-
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-4">Promotion</MudText>
-        <div class="np-bubble">@Fill(_promoText)@("\n\n")@(L.IsFrench ? "Répondez STOP pour ne plus recevoir nos offres." : "Reply STOP to unsubscribe from promotional messages.")</div>
-    </div>
-</div>
+}
 
 @code {
-    private record Promo(string Code, string Fr, string En, string Reduction, string EndDateFr, string EndDateEn);
-    private record AudienceOption(string Code, string Fr, string En);
-    private record Campaign(string Title, string Audience, string Channels, string When, string Status);
+    private CampaignSummaryDto? _summary;
+    private List<CampaignPromoOptionDto> _promos = [];
+    private List<CampaignAudienceDto> _audiences = [];
+    private List<ReminderRuleItemDto> _rules = [];
+    private List<CampaignBatchDto> _history = [];
+    private ReminderConfigDto _reminders = new([], "09:00", "", true);
 
-    private class ReminderRule
-    {
-        public required string Fr { get; init; }
-        public required string En { get; init; }
-        public bool Enabled { get; set; }
-    }
-
-    private static readonly Promo[] Promos =
-    {
-        new("BIENVENUE10", "Bienvenue", "Welcome", "10 %", "31 décembre", "December 31"),
-        new("FIDELE15", "Clients fidèles", "Loyal customers", "15 %", "31 décembre", "December 31"),
-        new("RETOUR20", "Offre de retour", "Win-back offer", "20 %", "15 janvier", "January 15")
-    };
-
-    private static readonly AudienceOption[] Audiences =
-    {
-        new("SILVER_PLUS", "Clients fidèles (Argent et plus)", "Loyal customers (Silver & above)"),
-        new("INACTIVE_30D", "Clients inactifs depuis 30 jours", "Customers inactive for 30 days"),
-        new("ALL_OPTIN", "Tous les clients qui ont accepté les offres", "All opted-in customers")
-    };
-
-    private readonly List<ReminderRule> _rules = new()
-    {
-        new() { Fr = "Dès que les vêtements sont prêts", En = "As soon as garments are ready", Enabled = true },
-        new() { Fr = "2 jours avant la date de retrait", En = "2 days before pickup date", Enabled = true },
-        new() { Fr = "La veille", En = "The day before pickup", Enabled = true },
-        new() { Fr = "Le jour même", En = "On the pickup day", Enabled = true },
-        new() { Fr = "Le lendemain de la date prévue", En = "1 day after due date", Enabled = true },
-        new() { Fr = "7 jours après la date prévue", En = "7 days after due date", Enabled = false }
-    };
-
-    private readonly List<Campaign> _campaigns = new();
+    private bool _loading = true;
+    private bool _savingReminders;
+    private bool _runningReminders;
+    private bool _sending;
 
     private TimeSpan? _remindTime = new(9, 0, 0);
-    private string _remindText =
-        "Bonjour {nom}, vos vêtements (ticket {ticket}) sont prêts. Passez les récupérer avant le {date}. NyangoPress";
+    private string _remindText = "Bonjour {nom}, vos vêtements (ticket {ticket}) sont prêts. Passez les récupérer avant le {date}. NyangoPress";
 
-    private string? _promoCode = Promos[0].Code;
-    private string? _audienceCode = Audiences[2].Code;
+    private string? _promoCode;
+    private string? _audienceCode;
     private bool _whatsApp = true;
-    private bool _sms;
-    private bool _email;
-    private string _promoText =
-        "Bonjour {nom}, profitez de {reduction} sur votre prochain dépôt avec le code {code}, valable jusqu'au {date_fin}. À bientôt chez NyangoPress !";
+    private bool _sms = true;
+    private bool _email = true;
+    private string _promoText = "Bonjour {nom}, profitez de {reduction} sur votre prochain dépôt avec le code {code}, valable jusqu'au {date_fin}. À bientôt chez NyangoPress !";
 
     private bool _later;
     private DateTime? _date;
     private TimeSpan? _time = new(9, 0, 0);
-    private string? _errorKey;
+    private string? _errorText;
 
-    protected override void OnInitialized() => L.OnChange += HandleLang;
-    private void HandleLang() => InvokeAsync(StateHasChanged);
-    public void Dispose() => L.OnChange -= HandleLang;
-
-    private string ErrorText(string key) => key switch
+    protected override async Task OnInitializedAsync()
     {
-        "NO_PROMO" => L.IsFrench ? "Choisissez la promotion à annoncer." : "Select a promotion to announce.",
-        "NO_AUDIENCE" => L.IsFrench ? "Choisissez les destinataires." : "Select a target audience.",
-        "NO_CHANNEL" => L.IsFrench ? "Choisissez au moins un canal." : "Select at least one delivery channel.",
-        "EMPTY_MSG" => L.IsFrench ? "Le message ne peut pas être vide." : "Message cannot be empty.",
-        "NO_DATE" => L.IsFrench ? "Choisissez la date et l'heure d'envoi." : "Select delivery date and time.",
-        "PAST_DATE" => L.IsFrench ? "La date d'envoi est déjà passée." : "Selected send time is in the past.",
-        _ => L.T("App.ErrorUi")
-    };
+        L.OnChange += HandleLang;
+        Session.OnChange += HandleSessionChanged;
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            _loading = false;
+        }
+    }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+
+    private async void HandleSessionChanged()
+    {
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager))
+            await InvokeAsync(LoadAsync);
+        else
+            await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.OnChange -= HandleLang;
+        Session.OnChange -= HandleSessionChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var res = await Api.GetCampaignSummaryAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _summary = res.Data;
+            _promos = res.Data.Promotions.ToList();
+            _audiences = res.Data.Audiences.ToList();
+            _reminders = res.Data.Reminders;
+            _rules = _reminders.Rules.Select(r => new ReminderRuleItemDto(r.Key, r.LabelFr, r.LabelEn, r.Enabled)).ToList();
+            _remindText = _reminders.TemplateText;
+            if (TimeSpan.TryParse(_reminders.SendTime, out var ts)) _remindTime = ts;
+            _history = res.Data.History.ToList();
+
+            if (string.IsNullOrWhiteSpace(_promoCode) && _promos.Count > 0) _promoCode = _promos[0].Code;
+            if (string.IsNullOrWhiteSpace(_audienceCode) && _audiences.Count > 0) _audienceCode = _audiences[0].Code;
+        }
+        else
+        {
+            Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+        }
+        _loading = false;
+        await InvokeAsync(StateHasChanged);
+    }
 
     private string Fill(string template)
     {
-        var promo = Promos.FirstOrDefault(p => p.Code == _promoCode) ?? Promos[0];
+        var promo = _promos.FirstOrDefault(p => p.Code == _promoCode);
         return template
-            .Replace("{nom}", "Marie")
-            .Replace("{ticket}", "NP-000123")
-            .Replace("{date}", L.IsFrench ? "mardi 2 décembre" : "Tuesday, December 2")
-            .Replace("{code}", promo.Code)
-            .Replace("{reduction}", L.IsFrench ? promo.Reduction + " de réduction" : promo.Reduction + " off")
-            .Replace("{date_fin}", L.IsFrench ? promo.EndDateFr : promo.EndDateEn);
+            .Replace("{nom}", "Princesse Debora")
+            .Replace("{ticket}", "NP-2026-0001")
+            .Replace("{date}", L.IsFrench ? "mardi 2 décembre" : "Tuesday, Dec 2")
+            .Replace("{code}", promo?.Code ?? "NYANGO10")
+            .Replace("{reduction}", promo?.DiscountLabel ?? "-10 %")
+            .Replace("{date_fin}", promo?.EndsAt?.ToString("dd/MM/yyyy") ?? "31/12/2026");
     }
 
-    private void SaveReminders()
+    private async Task SaveRemindersAsync()
     {
-        if (string.IsNullOrWhiteSpace(_remindText))
-        {
-            Snackbar.Add(L.IsFrench ? "Le message du rappel ne peut pas être vide." : "Reminder message cannot be empty.", Severity.Warning);
-            return;
-        }
-
-        var active = _rules.Count(r => r.Enabled);
-        Snackbar.Add(
-            L.IsFrench
-                ? $"Rappels enregistrés ({active} actifs). Simulation : rien n'est envoyé."
-                : $"Reminders saved ({active} active). Simulation: nothing was sent.",
-            Severity.Success);
+        _savingReminders = true;
+        var sendTime = _remindTime?.ToString(@"hh\:mm") ?? "09:00";
+        var res = await Api.SaveCampaignRemindersAsync(new SaveReminderConfigRequest(_rules, sendTime, _remindText));
+        if (res.IsSuccess)
+            Snackbar.Add(L.IsFrench ? "Configuration des rappels enregistrée en base." : "Reminder settings saved in PostgreSQL.", Severity.Success);
+        else
+            Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+        _savingReminders = false;
     }
 
-    private void SendCampaign()
+    private async Task RunRemindersNowAsync()
     {
-        _errorKey = null;
-
-        var promo = Promos.FirstOrDefault(p => p.Code == _promoCode);
-        if (promo is null)
+        _runningReminders = true;
+        var res = await Api.RunCampaignRemindersNowAsync();
+        if (res.IsSuccess)
         {
-            _errorKey = "NO_PROMO";
-            return;
+            Snackbar.Add(L.IsFrench ? "Jobs de rappels & relances exécutés. Vérifiez /notifications ou Mailpit." : "Reminder jobs executed. Check /notifications or Mailpit.", Severity.Success);
+            await LoadAsync();
         }
-
-        var audience = Audiences.FirstOrDefault(a => a.Code == _audienceCode);
-        if (audience is null)
+        else
         {
-            _errorKey = "NO_AUDIENCE";
-            return;
+            Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
         }
+        _runningReminders = false;
+    }
 
-        if (!_whatsApp && !_sms && !_email)
-        {
-            _errorKey = "NO_CHANNEL";
-            return;
-        }
+    private async Task SendCampaignAsync()
+    {
+        _errorText = null;
+        if (string.IsNullOrWhiteSpace(_promoCode)) { _errorText = L.IsFrench ? "Sélectionnez une promotion." : "Select a promotion."; return; }
+        if (string.IsNullOrWhiteSpace(_audienceCode)) { _errorText = L.IsFrench ? "Sélectionnez une audience." : "Select an audience."; return; }
+        if (!_whatsApp && !_sms && !_email) { _errorText = L.IsFrench ? "Choisissez au moins un canal." : "Select at least one channel."; return; }
+        if (string.IsNullOrWhiteSpace(_promoText)) { _errorText = L.IsFrench ? "Le message est vide." : "Message is empty."; return; }
 
-        if (string.IsNullOrWhiteSpace(_promoText))
-        {
-            _errorKey = "EMPTY_MSG";
-            return;
-        }
-
-        var when = L.IsFrench ? "Maintenant" : "Immediately";
+        DateTimeOffset? scheduled = null;
         if (_later)
         {
-            if (_date is null || _time is null)
-            {
-                _errorKey = "NO_DATE";
-                return;
-            }
-
+            if (_date is null || _time is null) { _errorText = L.IsFrench ? "Choisissez date et heure." : "Pick date and time."; return; }
             var at = _date.Value.Date + _time.Value;
-            if (at <= DateTime.Now)
-            {
-                _errorKey = "PAST_DATE";
-                return;
-            }
-
-            when = at.ToString("dd/MM/yyyy HH:mm");
+            if (at <= DateTime.Now) { _errorText = L.IsFrench ? "Date passée." : "Date is in the past."; return; }
+            scheduled = new DateTimeOffset(at);
         }
 
-        var channels = string.Join(", ", new[]
+        _sending = true;
+        var res = await Api.SendCampaignAsync(new SendCampaignRequest(_promoCode, _audienceCode, _whatsApp, _sms, _email, _promoText, scheduled));
+        if (res.IsSuccess && res.Data is not null)
         {
-            _whatsApp ? "WhatsApp" : null,
-            _sms ? "SMS" : null,
-            _email ? "E-mail" : null
-        }.Where(c => c is not null));
-
-        _campaigns.Insert(0, new Campaign(
-            L.IsFrench ? promo.Fr : promo.En,
-            L.IsFrench ? audience.Fr : audience.En,
-            channels,
-            when,
-            _later
-                ? (L.IsFrench ? "Planifiée" : "Scheduled")
-                : (L.IsFrench ? "Envoyée (simulation)" : "Sent (simulation)")));
-        Snackbar.Add(
-            L.IsFrench ? "Simulation : aucun message n'est réellement envoyé." : "Simulation: no messages were actually dispatched.",
-            Severity.Info);
+            Snackbar.Add(
+                L.IsFrench
+                    ? $"Campagne traitée : {res.Data.MessagesQueued} message(s) mis en file ({res.Data.RecipientsMatched} clients ciblés)."
+                    : $"Campaign dispatched: {res.Data.MessagesQueued} queued for {res.Data.RecipientsMatched} customers.",
+                Severity.Success);
+            await LoadAsync();
+        }
+        else
+        {
+            Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+        }
+        _sending = false;
     }
 }

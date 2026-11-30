@@ -1,0 +1,180 @@
+@page "/equipment"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress — @L.T("Nav.Equipment")</PageTitle>
+
+<NpPageHeader Title="@(L.IsFrench ? "Équipements & Maintenance Atelier" : "Equipment & Workshop Maintenance")"
+              Subtitle="@(L.IsFrench ? "Parc machines, échéances d'entretien préventif et journal des interventions" : "Pressing machines, preventive maintenance schedules & repair logs")"
+              Icon="@Icons.Material.Filled.PrecisionManufacturing">
+    <Actions>
+        @if (Session.HasAnyRole(Roles.Admin, Roles.Manager))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenNewEquipment">
+                @(L.IsFrench ? "Nouvel équipement" : "New equipment")
+            </MudButton>
+        }
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@L.T("Common.Refresh")</MudButton>
+    </Actions>
+</NpPageHeader>
+
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
+        @L.T("Common.SignInRequired") (<a href="/login" style="color:#fff;text-decoration:underline;">@L.T("Nav.Login")</a>)
+    </MudAlert>
+}
+else if (!Session.HasAnyRole(Roles.Admin, Roles.Manager))
+{
+    <MudAlert Severity="Severity.Info">@L.T("Auctions.AdminOnly")</MudAlert>
+}
+else
+{
+    @if (_due.Count > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-4">
+            <strong>@(_due.Count)</strong> @(L.IsFrench ? "équipement(s) nécessitent une maintenance sous 7 jours :" : "equipment item(s) due for maintenance within 7 days:")
+            @string.Join(", ", _due.Select(d => $"{d.Name} ({d.Code})"))
+        </MudAlert>
+    }
+
+    <MudTable Items="_items" Hover="true" Striped="true" Loading="_loading" Elevation="1">
+        <HeaderContent>
+            <MudTh>Code</MudTh>
+            <MudTh>@(L.IsFrench ? "Équipement" : "Equipment")</MudTh>
+            <MudTh>@(L.IsFrench ? "Catégorie / Marque" : "Category / Brand")</MudTh>
+            <MudTh>@L.T("Common.Status")</MudTh>
+            <MudTh>@(L.IsFrench ? "Dernier entretien" : "Last service")</MudTh>
+            <MudTh>@(L.IsFrench ? "Prochaine échéance" : "Next due")</MudTh>
+            <MudTh>@L.T("Common.Actions")</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd><code>@context.Code</code></MudTd>
+            <MudTd><b>@context.Name</b><small class="d-block">@context.Notes</small></MudTd>
+            <MudTd>@(context.Category ?? "-") · @(context.Brand ?? "-")</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small" Color="@(context.Status == "Operational" ? Color.Success : Color.Warning)">@context.Status</MudChip></MudTd>
+            <MudTd>@(context.LastMaintenanceOn?.ToString("dd/MM/yyyy") ?? "-")</MudTd>
+            <MudTd>
+                @if (context.NextMaintenanceDue is { } dueDate)
+                {
+                    <MudText Color="@(dueDate <= DateOnly.FromDateTime(DateTime.Today.AddDays(7)) ? Color.Warning : Color.Default)">
+                        @dueDate.ToString("dd/MM/yyyy")
+                    </MudText>
+                }
+                else { <span>-</span> }
+            </MudTd>
+            <MudTd>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => OpenMaintenance(context))">
+                    @(L.IsFrench ? "Intervention" : "Log service")
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText Align="Align.Center" Class="pa-4">@L.T("Common.Empty")</MudText></NoRecordsContent>
+    </MudTable>
+}
+
+<MudDialog @bind-Visible="_eqDialog" Options="_opts">
+    <TitleContent><MudText Typo="Typo.h6">@(L.IsFrench ? "Nouvel équipement" : "New Equipment")</MudText></TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="_code" Label="Code (ex: EQ-LAV-02)" Class="mb-2" />
+        <MudTextField @bind-Value="_name" Label="@(L.IsFrench ? "Nom" : "Name")" Class="mb-2" />
+        <MudTextField @bind-Value="_category" Label="@(L.IsFrench ? "Catégorie" : "Category")" Class="mb-2" />
+        <MudTextField @bind-Value="_brand" Label="@(L.IsFrench ? "Marque" : "Brand")" Class="mb-2" />
+        <MudNumericField T="int" @bind-Value="_interval" Label="@(L.IsFrench ? "Intervalle entretien (jours)" : "Service interval (days)")" Min="7" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _eqDialog = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveEquipmentAsync">@L.T("Common.Create")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_maintDialog" Options="_opts">
+    <TitleContent><MudText Typo="Typo.h6">@_target?.Name (@_target?.Code)</MudText></TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="_mDesc" Label="@(L.IsFrench ? "Description de l'intervention" : "Work description")" Lines="2" Class="mb-2" />
+        <MudTextField @bind-Value="_mProvider" Label="@(L.IsFrench ? "Technicien / Prestataire" : "Technician / Provider")" Class="mb-2" />
+        <MudNumericField T="decimal" @bind-Value="_mCost" Label="@(L.IsFrench ? "Coût (FCFA)" : "Cost (FCFA)")" Min="0" Class="mb-2" />
+        <MudSwitch T="bool" @bind-Value="_mIsRepair" Color="Color.Warning" Label="@(L.IsFrench ? "Réparation suite à panne (sinon entretien préventif)" : "Repair after breakdown (otherwise preventive)")" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _maintDialog = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveMaintenanceAsync">@L.T("Common.Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<EquipmentItemDto> _items = [];
+    private List<EquipmentItemDto> _due = [];
+    private bool _loading = true;
+    private readonly DialogOptions _opts = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    private bool _eqDialog;
+    private string _code = "";
+    private string _name = "";
+    private string _category = "Lavage";
+    private string _brand = "";
+    private int _interval = 90;
+
+    private bool _maintDialog;
+    private EquipmentItemDto? _target;
+    private string _mDesc = "";
+    private string _mProvider = "";
+    private decimal _mCost;
+    private bool _mIsRepair;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        Session.OnChange += HandleSession;
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager)) await LoadAsync();
+        else _loading = false;
+    }
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    private async void HandleSession()
+    {
+        if (Session.IsAuthenticated && Session.HasAnyRole(Roles.Admin, Roles.Manager)) await InvokeAsync(LoadAsync);
+        else await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.OnChange -= HandleLang;
+        Session.OnChange -= HandleSession;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var res = await Api.GetEquipmentAsync();
+        if (res.IsSuccess && res.Data is not null) _items = res.Data.ToList();
+        var dueRes = await Api.GetEquipmentMaintenanceDueAsync(7);
+        if (dueRes.IsSuccess && dueRes.Data is not null) _due = dueRes.Data.ToList();
+        _loading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenNewEquipment() { _code = ""; _name = ""; _category = "Lavage"; _brand = ""; _interval = 90; _eqDialog = true; }
+
+    private async Task SaveEquipmentAsync()
+    {
+        var req = new SaveEquipmentDto(_name, _code, _category, _brand, null, "Operational", DateOnly.FromDateTime(DateTime.Today), _interval, DateOnly.FromDateTime(DateTime.Today), null, true);
+        var res = await Api.SaveEquipmentAsync(null, req);
+        if (res.IsSuccess) { _eqDialog = false; await LoadAsync(); Snackbar.Add(L.T("Common.Create"), Severity.Success); }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+
+    private void OpenMaintenance(EquipmentItemDto item) { _target = item; _mDesc = ""; _mProvider = ""; _mCost = 0; _mIsRepair = false; _maintDialog = true; }
+
+    private async Task SaveMaintenanceAsync()
+    {
+        if (_target is null) return;
+        var req = new RecordMaintenanceDto(DateOnly.FromDateTime(DateTime.Today), _mDesc, _mCost, _mProvider, _mIsRepair, "Operational");
+        var res = await Api.RecordEquipmentMaintenanceAsync(_target.Id, req);
+        if (res.IsSuccess) { _maintDialog = false; await LoadAsync(); Snackbar.Add(L.T("Common.Save"), Severity.Success); }
+        else Snackbar.Add(res.Error?.Message ?? L.T("App.ErrorUi"), Severity.Error);
+    }
+}
