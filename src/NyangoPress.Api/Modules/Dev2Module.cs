@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using NyangoPress.Api.Common;
 using NyangoPress.Api.Endpoints.Auctions;
+using NyangoPress.Api.Endpoints.Catalog;
 using NyangoPress.Api.Endpoints.Customers;
 using NyangoPress.Api.Endpoints.Delivery;
 using NyangoPress.Api.Endpoints.Orders;
@@ -19,6 +20,7 @@ using NyangoPress.Application.Orders;
 using NyangoPress.Domain.Common;
 using NyangoPress.Domain.Identity;
 using NyangoPress.Infrastructure.Auctions;
+using NyangoPress.Infrastructure.Catalog;
 using NyangoPress.Infrastructure.Common;
 using NyangoPress.Infrastructure.Customers;
 using NyangoPress.Infrastructure.Delivery;
@@ -53,7 +55,9 @@ public sealed class Dev2Module : IModule
             services.AddNotificationsModule(builder.Configuration);
         }
 
-        services.AddSingleton<IPricingService, DefaultPricingService>();
+        services.AddScoped<IPricingService, CatalogPricingService>();
+        services.AddScoped<CatalogService>();
+        services.AddScoped<GarmentRecognitionService>();
         services.AddScoped<ISequenceGenerator, SequenceGenerator>();
 
         // M03 Clients
@@ -76,8 +80,10 @@ public sealed class Dev2Module : IModule
         services.AddScoped<IAuctionStore, AuctionStore>();
         services.AddScoped<IAuctionService, AuctionService>();
 
-        // Seeders Dev 2
+        // Seeders Dev 2 & Catalogue / Équipements
         services.AddScoped<ISeeder, Dev2StaffSeeder>();
+        services.AddScoped<ISeeder, CatalogSeeder>();
+        services.AddScoped<ISeeder, EquipmentAndOperationsSeeder>();
         services.AddScoped<ISeeder, Dev2Seeder>();
 
         // SignalR temps réel
@@ -88,6 +94,7 @@ public sealed class Dev2Module : IModule
     public void MapEndpoints(WebApplication app)
     {
         app.MapCustomerEndpoints();
+        app.MapCatalogEndpoints();
         app.MapOrdersModuleEndpoints();
         app.MapDeliveryEndpoints();
         app.MapAuctionEndpoints();
