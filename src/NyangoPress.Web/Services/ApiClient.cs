@@ -25,6 +25,21 @@ public sealed record CatalogOptionsResponse(
     IReadOnlyList<GarmentOptionDto> Garments,
     IReadOnlyList<ServiceOptionDto> Services);
 
+public sealed record SendCampaignRequest(
+    Guid CampaignId,
+    string PromoCode,
+    string Audience,
+    IReadOnlyList<string> Channels,
+    string Message,
+    string Reduction,
+    string EndDateFr,
+    string EndDateEn,
+    DateTimeOffset? ScheduledFor);
+
+public sealed record SendCampaignResponse(int Queued, int Eligible);
+
+public sealed record SaveRemindersRequest(IReadOnlyList<string> EnabledRules, string Time, string Message);
+
 public sealed class ApiClient(HttpClient http, AuthSessionService session)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -218,6 +233,13 @@ public sealed class ApiClient(HttpClient http, AuthSessionService session)
 
     public Task<ApiCallResult<CustomerDto>> MergeCustomersAsync(MergeCustomersRequest request)
         => SendAsync<CustomerDto>(new HttpRequestMessage(HttpMethod.Post, "/api/customers/merge") { Content = ToJson(request) });
+
+    // Notifications
+    public Task<ApiCallResult<SendCampaignResponse>> SendCampaignAsync(SendCampaignRequest request)
+        => SendAsync<SendCampaignResponse>(new HttpRequestMessage(HttpMethod.Post, "/api/notifications/campaigns") { Content = ToJson(request) });
+
+    public Task<ApiCallResult<object>> SaveRemindersAsync(SaveRemindersRequest request)
+        => SendAsync<object>(new HttpRequestMessage(HttpMethod.Put, "/api/notifications/reminders") { Content = ToJson(request) });
 
     public async Task<byte[]?> DownloadBytesAsync(string url)
     {
