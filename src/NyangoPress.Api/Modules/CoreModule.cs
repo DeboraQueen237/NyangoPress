@@ -34,7 +34,7 @@ public sealed class CoreModule : IModule
                 ?? throw new InvalidOperationException(
                     "ConnectionStrings:Default est manquante. Voir README : dotnet user-secrets set \"ConnectionStrings:Default\" \"...\"");
 
-            options.UseNpgsql(connectionString);
+            options.UseMySQL(connectionString);
             options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

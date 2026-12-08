@@ -17,10 +17,14 @@ public sealed class LowStockJob(AppDbContext db, IStockAlertNotifier alerts, Job
     [AutomaticRetry(Attempts = 1)]
     public async Task RunAsync(CancellationToken ct)
     {
-        var products = await db.Set<Product>().AsNoTracking()
-            .Where(p => p.IsActive && p.QuantityOnHand <= p.MinThreshold)
-            .OrderBy(p => p.QuantityOnHand)
+        var activeProducts = await db.Set<Product>().AsNoTracking()
+            .Where(p => p.IsActive)
             .ToListAsync(ct);
+
+        var products = activeProducts
+            .Where(p => p.QuantityOnHand <= p.MinThreshold)
+            .OrderBy(p => p.QuantityOnHand)
+            .ToList();
 
         var occasion = clock.Today.ToString("yyyyMMdd");
         var sent = 0;

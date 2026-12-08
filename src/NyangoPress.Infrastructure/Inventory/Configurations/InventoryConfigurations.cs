@@ -10,7 +10,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
     public void Configure(EntityTypeBuilder<Product> b)
     {
         b.ToTable("products", t =>
-            t.HasCheckConstraint("ck_products_quantity_non_negative", "\"QuantityOnHand\" >= 0"));
+            t.HasCheckConstraint("ck_products_quantity_non_negative", "QuantityOnHand >= 0"));
         b.Property(x => x.Name).HasMaxLength(150).IsRequired();
         b.Property(x => x.Sku).HasMaxLength(50).IsRequired();
         b.HasIndex(x => x.Sku).IsUnique();
@@ -25,9 +25,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.DefaultSupplierId).OnDelete(DeleteBehavior.SetNull);
         b.HasMany(x => x.Movements).WithOne(m => m.Product).HasForeignKey(m => m.ProductId).OnDelete(DeleteBehavior.Restrict);
 
-        // Verrou optimiste PostgreSQL : deux sorties simultanées ne peuvent pas rendre le stock négatif.
-        // Avec Npgsql, une propriété uint marquée IsRowVersion est mappée sur la colonne système xmin.
-        b.Property<uint>("Version").IsRowVersion();
+        // Verrou optimiste multi-SGBD (MySQL & SQLite) : deux sorties simultanées ne peuvent pas rendre le stock négatif.
+        b.Property<uint>("Version").HasDefaultValue(1u).IsConcurrencyToken();
     }
 }
 

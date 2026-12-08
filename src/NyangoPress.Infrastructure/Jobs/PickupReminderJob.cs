@@ -37,11 +37,12 @@ public sealed class PickupReminderJob(
         var o = options.Value;
         var since = DateTimeOffset.UtcNow - ReadyNoticeWindow;
 
-        var orders = await WaitingForPickup()
-            .Where(x => x.ReadyAt >= since)
+        var candidates = await WaitingForPickup()
             .Select(x => new OrderToNotify(x.Id, x.TicketNumber, x.ReadyAt!.Value, x.Customer!.Id, x.Customer.FullName, x.Customer.Email, x.Customer.Phone,
                 PickupReminderJob.Language((PreferredLanguage?)x.Customer.ContactPreference.PreferredLanguage)))
             .ToListAsync(ct);
+
+        var orders = candidates.Where(x => x.ReadyAt >= since).ToList();
 
         var sent = 0;
         foreach (var order in orders)
@@ -77,11 +78,12 @@ public sealed class PickupReminderJob(
         var oldestReady = DateTimeOffset.UtcNow.AddDays(-(o.FreeStorageDays + 1));
         var newestReady = DateTimeOffset.UtcNow.AddDays(-(o.FreeStorageDays - maxLeft - 1));
 
-        var orders = await WaitingForPickup()
-            .Where(x => x.ReadyAt >= oldestReady && x.ReadyAt <= newestReady)
+        var candidates = await WaitingForPickup()
             .Select(x => new OrderToNotify(x.Id, x.TicketNumber, x.ReadyAt!.Value, x.Customer!.Id, x.Customer.FullName, x.Customer.Email, x.Customer.Phone,
                 PickupReminderJob.Language((PreferredLanguage?)x.Customer.ContactPreference.PreferredLanguage)))
             .ToListAsync(ct);
+
+        var orders = candidates.Where(x => x.ReadyAt >= oldestReady && x.ReadyAt <= newestReady).ToList();
 
         var sent = 0;
         foreach (var order in orders)

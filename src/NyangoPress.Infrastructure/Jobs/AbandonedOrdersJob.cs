@@ -36,16 +36,17 @@ public sealed class AbandonedOrdersJob(
         var cutoff = DateTimeOffset.UtcNow.AddDays(-firstStep);
         var today = clock.Today;
 
-        var orders = await db.Set<Order>().AsNoTracking()
+        var candidates = await db.Set<Order>().AsNoTracking()
             .Where(x => x.Status == OrderStatus.Ready
                         && x.DeliveryOption == DeliveryOption.StorePickup
                         && x.PickedUpAt == null
                         && x.ReadyAt != null
-                        && x.ReadyAt <= cutoff
                         && x.Customer != null)
             .Select(x => new OrderToNotify(x.Id, x.TicketNumber, x.ReadyAt!.Value, x.Customer!.Id, x.Customer.FullName, x.Customer.Email, x.Customer.Phone,
                 PickupReminderJob.Language((PreferredLanguage?)x.Customer.ContactPreference.PreferredLanguage)))
             .ToListAsync(ct);
+
+        var orders = candidates.Where(x => x.ReadyAt <= cutoff).ToList();
 
         var sent = 0;
         foreach (var order in orders)

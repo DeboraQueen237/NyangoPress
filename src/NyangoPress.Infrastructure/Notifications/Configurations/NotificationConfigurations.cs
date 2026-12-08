@@ -38,7 +38,7 @@ public sealed class NotificationMessageConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.RecipientPhone).HasMaxLength(20);
         b.Property(x => x.Subject).HasMaxLength(200);
         b.Property(x => x.Body).HasMaxLength(4000).IsRequired();
-        b.Property(x => x.VariablesJson).HasColumnType("jsonb");
+        b.Property(x => x.VariablesJson);
         b.Property(x => x.AttachmentKeys).HasMaxLength(1000);
         b.Property(x => x.CorrelationId).HasMaxLength(150);
         b.Property(x => x.ProviderMessageId).HasMaxLength(150);
@@ -46,10 +46,9 @@ public sealed class NotificationMessageConfiguration : IEntityTypeConfiguration<
 
         // Index utilisé par l'OutboxProcessor pour prendre les messages à envoyer.
         b.HasIndex(x => new { x.Status, x.NextAttemptAt });
-        // Anti-doublon : un même événement métier ne produit qu'un message par canal.
+        // Anti-doublon : un même événement métier ne produit qu'un message par canal (NULL multiples autorisés nativement en MySQL/SQLite).
         b.HasIndex(x => new { x.CorrelationId, x.TemplateKey, x.Channel })
-            .IsUnique()
-            .HasFilter("\"CorrelationId\" IS NOT NULL");
+            .IsUnique();
         // Webhooks de statut WhatsApp/SMS.
         b.HasIndex(x => x.ProviderMessageId);
 
