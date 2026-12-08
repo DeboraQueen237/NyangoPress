@@ -30,19 +30,39 @@ public sealed class OutboxProcessor(
         var now = DateTimeOffset.UtcNow;
         var messages = db.Set<NotificationMessage>().IgnoreQueryFilters();
 
-        var recovered = await messages
-            .Where(m => m.Status == NotificationStatus.Sending && m.NextAttemptAt < now)
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, NotificationStatus.Pending), ct);
-        if (recovered > 0)
-            logger.LogWarning("{Count} message(s) bloqué(s) en cours d'envoi remis en file.", recovered);
+        var stuckSending = await messages
+            .AsNoTracking()
+            .Where(m => m.Status == NotificationStatus.Sending)
+            .Select(m => new { m.Id, m.NextAttemptAt })
+            .ToListAsync(ct);
 
-        var ids = await messages
-            .Where(m => m.Status == NotificationStatus.Pending && (m.NextAttemptAt == null || m.NextAttemptAt <= now))
+        var stuckIds = stuckSending
+            .Where(m => m.NextAttemptAt.HasValue && m.NextAttemptAt.Value < now)
+            .Select(m => m.Id)
+            .ToList();
+
+        if (stuckIds.Count > 0)
+        {
+            var recovered = await messages
+                .Where(m => stuckIds.Contains(m.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, NotificationStatus.Pending), ct);
+            if (recovered > 0)
+                logger.LogWarning("{Count} message(s) bloqué(s) en cours d'envoi remis en file.", recovered);
+        }
+
+        var pendingCandidates = await messages
+            .AsNoTracking()
+            .Where(m => m.Status == NotificationStatus.Pending)
+            .Select(m => new { m.Id, m.Priority, m.NextAttemptAt })
+            .ToListAsync(ct);
+
+        var ids = pendingCandidates
+            .Where(m => !m.NextAttemptAt.HasValue || m.NextAttemptAt.Value <= now)
             .OrderByDescending(m => m.Priority)
             .ThenBy(m => m.NextAttemptAt)
             .Select(m => m.Id)
             .Take(NotificationRules.BatchSize)
-            .ToListAsync(ct);
+            .ToList();
 
         foreach (var id in ids)
         {

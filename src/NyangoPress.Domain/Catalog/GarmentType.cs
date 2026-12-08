@@ -29,7 +29,7 @@ public class GarmentType : BaseEntity
     } = "Hauts";
 
     public string Icon { get; set; } = "Checkroom";
-    public string ImageUrl { get; set; } = "_content/NyangoPress.UI/garments/shirt.svg";
+    public string ImageUrl { get; set; } = "Assets/Garments/shirt.png";
     public bool IsActive { get; set; } = true;
 
     public override string Describe() => $"{Name} [{Code}] ({Category})";

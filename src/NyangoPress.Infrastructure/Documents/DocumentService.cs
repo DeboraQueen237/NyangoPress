@@ -426,6 +426,7 @@ public sealed class DocumentService(AppDbContext db, IQrCodeService qrService)
     {
         var candidates = new[]
         {
+            Path.Combine(AppContext.BaseDirectory, "Assets", "logo-full.png"),
             Path.Combine(AppContext.BaseDirectory, "assets", "branding", "logo-full.png"),
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "assets", "branding", "logo-full.png"),
             Path.Combine(Directory.GetCurrentDirectory(), "assets", "branding", "logo-full.png"),
@@ -438,7 +439,10 @@ public sealed class DocumentService(AppDbContext db, IQrCodeService qrService)
                 var full = Path.GetFullPath(path);
                 if (File.Exists(full)) return File.ReadAllBytes(full);
             }
-            catch { }
+            catch (IOException)
+            {
+                // Essayer le chemin de repli suivant
+            }
         }
         return null;
     }

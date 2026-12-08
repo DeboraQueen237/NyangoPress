@@ -104,7 +104,7 @@ public sealed class CatalogService(AppDbContext db, IFileStorage? fileStorage = 
                     using var ms = new MemoryStream(rawBytes);
                     var saved = await fileStorage.SaveAsync(ms, contentType, "catalog/garments", ct);
                     entity.ImageUrl = saved.IsSuccess
-                        ? $"/api/files/{saved.Value}"
+                        ? saved.Value!
                         : DefaultStyleImageFor(code, entity.Category);
                 }
                 else
@@ -166,20 +166,20 @@ public sealed class CatalogService(AppDbContext db, IFileStorage? fileStorage = 
     public static string DefaultStyleImageFor(string code, string? category = null)
     {
         var c = (code ?? string.Empty).ToUpperInvariant();
-        if (c.Contains("SUIT") || c.Contains("COSTUME")) return "_content/NyangoPress.UI/garments/suit.svg";
-        if (c.Contains("TROUSER") || c.Contains("PANT") || c.Contains("JEAN")) return "_content/NyangoPress.UI/garments/trousers.svg";
-        if (c.Contains("DRESS") || c.Contains("ROBE")) return "_content/NyangoPress.UI/garments/dress.svg";
-        if (c.Contains("BOUBOU") || c.Contains("TRAD") || c.Contains("KABA")) return "_content/NyangoPress.UI/garments/boubou.svg";
-        if (c.Contains("COAT") || c.Contains("JACKET") || c.Contains("VESTE") || c.Contains("LEATHER")) return "_content/NyangoPress.UI/garments/coat.svg";
-        if (c.Contains("DUVET") || c.Contains("COUETTE") || c.Contains("DRAP")) return "_content/NyangoPress.UI/garments/duvet.svg";
-        if (c.Contains("CURTAIN") || c.Contains("RIDEAU")) return "_content/NyangoPress.UI/garments/curtain.svg";
-        if (c.Contains("CARPET") || c.Contains("TAPIS")) return "_content/NyangoPress.UI/garments/carpet.svg";
-        if (c.Contains("SWEATER") || c.Contains("PULL")) return "_content/NyangoPress.UI/garments/sweater.svg";
-        if (c.Contains("SKIRT") || c.Contains("JUPE")) return "_content/NyangoPress.UI/garments/skirt.svg";
-        if (c.Contains("TIE") || c.Contains("CRAVATE") || c.Contains("SCARF")) return "_content/NyangoPress.UI/garments/tie.svg";
+        if (c.Contains("SUIT") || c.Contains("COSTUME")) return "Assets/Garments/suit.png";
+        if (c.Contains("TROUSER") || c.Contains("PANT") || c.Contains("JEAN")) return "Assets/Garments/trousers.png";
+        if (c.Contains("DRESS") || c.Contains("ROBE")) return "Assets/Garments/dress.png";
+        if (c.Contains("BOUBOU") || c.Contains("TRAD") || c.Contains("KABA")) return "Assets/Garments/boubou.png";
+        if (c.Contains("COAT") || c.Contains("JACKET") || c.Contains("VESTE") || c.Contains("LEATHER")) return "Assets/Garments/coat.png";
+        if (c.Contains("DUVET") || c.Contains("COUETTE") || c.Contains("DRAP")) return "Assets/Garments/duvet.png";
+        if (c.Contains("CURTAIN") || c.Contains("RIDEAU")) return "Assets/Garments/curtain.png";
+        if (c.Contains("CARPET") || c.Contains("TAPIS")) return "Assets/Garments/carpet.png";
+        if (c.Contains("SWEATER") || c.Contains("PULL")) return "Assets/Garments/sweater.png";
+        if (c.Contains("SKIRT") || c.Contains("JUPE")) return "Assets/Garments/skirt.png";
+        if (c.Contains("TIE") || c.Contains("CRAVATE") || c.Contains("SCARF")) return "Assets/Garments/tie.png";
         return category?.Contains("Maison", StringComparison.OrdinalIgnoreCase) == true
-            ? "_content/NyangoPress.UI/garments/duvet.svg"
-            : "_content/NyangoPress.UI/garments/shirt.svg";
+            ? "Assets/Garments/duvet.png"
+            : "Assets/Garments/shirt.png";
     }
 
     public async Task<Result<CatalogServiceDto>> SaveServiceAsync(Guid? id, UpsertCatalogServiceRequest req, CancellationToken ct = default)
