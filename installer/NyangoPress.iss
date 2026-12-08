@@ -1,6 +1,6 @@
-; Script Inno Setup optionnel pour NyangoPress Desktop (si Inno Setup 6 est installé)
+; Script Inno Setup optionnel pour NyangoPress Desktop 2.0 (100 % Pur Desktop + MySQL 8.0 direct)
 #define MyAppName "NyangoPress Desktop"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "NyangoPress"
 #define MyAppExeName "NyangoPress.Desktop.exe"
 
@@ -28,7 +28,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\src\NyangoPress.Desktop\bin\Release\net10.0-windows\win-x64\publish\*"; DestDir: "{app}\Desktop"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\src\NyangoPress.Api\bin\Release\net10.0\win-x64\publish\*"; DestDir: "{app}\Api"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\NyangoPress Desktop"; Filename: "{app}\Desktop\{#MyAppExeName}"; IconFilename: "{app}\Desktop\Assets\app.ico"
