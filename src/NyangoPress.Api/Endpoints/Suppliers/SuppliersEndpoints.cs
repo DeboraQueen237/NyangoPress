@@ -2,6 +2,7 @@ using NyangoPress.Api.Endpoints.Inventory;
 using NyangoPress.Application.Common;
 using NyangoPress.Application.Suppliers;
 using NyangoPress.Domain.Suppliers;
+using NyangoPress.Infrastructure.Documents;
 
 namespace NyangoPress.Api.Endpoints.Suppliers;
 
@@ -53,6 +54,12 @@ public static class SuppliersEndpoints
         orders.MapGet("/{id:guid}", async (Guid id, IPurchaseOrderService service, CancellationToken ct)
                 => await service.GetByIdAsync(id, ct) is { } o ? Results.Ok(o) : Results.NotFound())
             .WithSummary("Détail d'un bon de commande.");
+
+        orders.MapGet("/{id:guid}/pdf", async (Guid id, DocumentService docs, CancellationToken ct) =>
+        {
+            var res = await docs.GeneratePurchaseOrderPdfAsync(id, ct);
+            return res is null ? Results.NotFound() : Results.File(res.Value.Pdf, "application/pdf", res.Value.FileName);
+        }).WithSummary("Télécharge le bon de commande fournisseur PDF avec code et QR unique.");
 
         orders.MapPost("/", (CreatePurchaseOrderCommand body, IPurchaseOrderService service, CancellationToken ct)
                 => ModuleErrors.Run(async () =>

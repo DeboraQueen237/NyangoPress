@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NyangoPress.Api.Common;
 using NyangoPress.Application.Common;
 using NyangoPress.Application.Orders;
+using NyangoPress.Infrastructure.Documents;
 using NyangoPress.Shared.Orders;
 
 namespace NyangoPress.Api.Endpoints.Orders;
@@ -44,6 +45,24 @@ public static class OrderEndpoints
         orders.MapGet("/{id:guid}", async (Guid id, IOrderService service, CancellationToken ct)
             => (await service.GetByIdAsync(id, ct)).ToHttpResult())
             .RequireAuthorization(Policies.OperationalDashboard);
+
+        orders.MapGet("/{id:guid}/invoice.pdf", async (Guid id, DocumentService docs, CancellationToken ct) =>
+        {
+            var res = await docs.GenerateInvoicePdfAsync(id, ct);
+            return res is null ? Results.NotFound() : Results.File(res.Value.Pdf, "application/pdf", res.Value.FileName);
+        }).RequireAuthorization(Policies.OperationalDashboard);
+
+        orders.MapGet("/{id:guid}/ticket.pdf", async (Guid id, DocumentService docs, CancellationToken ct) =>
+        {
+            var res = await docs.GenerateThermalTicketPdfAsync(id, ct);
+            return res is null ? Results.NotFound() : Results.File(res.Value.Pdf, "application/pdf", res.Value.FileName);
+        }).RequireAuthorization(Policies.OperationalDashboard);
+
+        orders.MapGet("/{id:guid}/tags.pdf", async (Guid id, DocumentService docs, CancellationToken ct) =>
+        {
+            var res = await docs.GenerateGarmentTagsPdfAsync(id, ct);
+            return res is null ? Results.NotFound() : Results.File(res.Value.Pdf, "application/pdf", res.Value.FileName);
+        }).RequireAuthorization(Policies.OperationalDashboard);
 
         orders.MapGet("/by-ticket/{ticketNumber}", async (string ticketNumber, IOrderService service, CancellationToken ct)
             => (await service.GetByTicketAsync(ticketNumber, ct)).ToHttpResult())
@@ -141,8 +160,24 @@ public static class OrderEndpoints
             => (await service.CreateStorageLocationAsync(request, ct)).ToHttpResult())
             .RequireAuthorization(Policies.ChangeItemStatus);
 
+        storage.MapPost("/locations/bulk", async (BulkCreateStorageLocationsRequest request, IOrderService service, CancellationToken ct)
+            => (await service.BulkCreateStorageLocationsAsync(request, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.ChangeItemStatus);
+
+        storage.MapPost("/locations/{locationId:guid}/release", async (Guid locationId, IOrderService service, CancellationToken ct)
+            => (await service.ReleaseStorageLocationAsync(locationId, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.ChangeItemStatus);
+
+        storage.MapGet("/unassigned-items", async ([FromQuery] string? search, IOrderService service, CancellationToken ct)
+            => Results.Ok(await service.GetUnassignedStorageItemsAsync(search, ct)))
+            .RequireAuthorization(Policies.ChangeItemStatus);
+
         storage.MapPost("/items/{itemId:guid}/assign", async (Guid itemId, AssignStorageRequest request, IOrderService service, CancellationToken ct)
             => (await service.AssignStorageAsync(itemId, request, ct)).ToHttpResult())
+            .RequireAuthorization(Policies.ChangeItemStatus);
+
+        storage.MapPost("/items/{itemId:guid}/auto-assign", async (Guid itemId, IOrderService service, CancellationToken ct)
+            => (await service.AutoAssignStorageAsync(itemId, ct)).ToHttpResult())
             .RequireAuthorization(Policies.ChangeItemStatus);
     }
 }

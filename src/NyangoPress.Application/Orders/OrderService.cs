@@ -196,6 +196,11 @@ public sealed class OrderService(
 
         var ticketNumber = await sequenceGenerator.NextTicketNumberAsync(ct);
         var trackingCode = GenerateSecretCode(6);
+        var docSuffix = ticketNumber.Replace("NP-", string.Empty, StringComparison.OrdinalIgnoreCase);
+        var invoiceNumber = $"FAC-{docSuffix}";
+        var receiptNumber = $"REC-{docSuffix}";
+        var documentQrCode = $"NYP-DOC|{ticketNumber}|{invoiceNumber}|{GenerateSecretCode(8)}";
+        var trackingToken = $"{Guid.NewGuid():N}"[..24];
         var now = DateTimeOffset.UtcNow;
 
         var estimate = await EstimatePickupDateAsync(
@@ -213,6 +218,12 @@ public sealed class OrderService(
             BranchId = currentUser.BranchId,
             TicketNumber = ticketNumber,
             TrackingCode = trackingCode,
+            InvoiceNumber = invoiceNumber,
+            ReceiptNumber = receiptNumber,
+            DocumentLabel = $"TICKET #{ticketNumber} · FACTURE #{invoiceNumber} · {customer.FullName}",
+            DocumentQrCode = documentQrCode,
+            TrackingToken = trackingToken,
+            TrackingExpiresAt = now.AddDays(30),
             CustomerId = customer.Id,
             Customer = customer,
             Status = DomainOrderStatus.Received,
@@ -349,7 +360,9 @@ public sealed class OrderService(
             {
                 ["CustomerName"] = customer.FullName,
                 ["TicketNumber"] = order.TicketNumber,
+                ["InvoiceNumber"] = order.InvoiceNumber,
                 ["TrackingCode"] = order.TrackingCode,
+                ["TrackingUrl"] = $"/track/{order.TrackingToken}",
                 ["ItemCount"] = order.Items.Count.ToString(),
                 ["EstimatedDate"] = order.PromisedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
             },
@@ -811,20 +824,88 @@ public sealed class OrderService(
         {
             string? ticket = null;
             string? itemLabel = null;
+            Guid? orderId = null;
+            string? customerName = null;
             if (loc.CurrentOrderItemId.HasValue)
             {
                 var item = await orderStore.GetItemByIdAsync(loc.CurrentOrderItemId.Value, ct);
                 if (item is not null)
                 {
+                    orderId = item.OrderId;
                     ticket = item.Order?.TicketNumber;
+                    customerName = item.Order?.Customer?.FullName;
                     itemLabel = $"{item.GarmentName} · {item.ServiceName}";
                 }
             }
             result.Add(new StorageLocationDto(
                 loc.Id, loc.Aisle, loc.Rack, loc.HangerNumber, loc.Code,
-                loc.IsOccupied, loc.CurrentOrderItemId, ticket, itemLabel));
+                loc.IsOccupied, loc.CurrentOrderItemId, ticket, itemLabel, orderId, customerName));
         }
         return result;
+    }
+
+    public async Task<Result<IReadOnlyList<StorageLocationDto>>> BulkCreateStorageLocationsAsync(BulkCreateStorageLocationsRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Aisle) || string.IsNullOrWhiteSpace(request.Rack) || request.Count < 1 || request.Count > 50)
+            return Dev2Result.Failure<IReadOnlyList<StorageLocationDto>>("Storage.InvalidBulk", "Spécifiez une allée, un portant et entre 1 et 50 cintres.");
+
+        var start = Math.Max(1, request.StartNumber);
+        var created = new List<StorageLocationDto>();
+        for (var i = 0; i < request.Count; i++)
+        {
+            var hanger = (start + i).ToString("D2");
+            var code = StorageLocation.BuildCode(request.Aisle, request.Rack, hanger);
+            if (await orderStore.StorageLocationCodeExistsAsync(code, ct)) continue;
+
+            var loc = new StorageLocation
+            {
+                BranchId = currentUser.BranchId,
+                Aisle = request.Aisle.Trim().ToUpperInvariant(),
+                Rack = request.Rack.Trim().ToUpperInvariant(),
+                HangerNumber = hanger,
+                Code = code
+            };
+            await orderStore.AddStorageLocationAsync(loc, ct);
+            created.Add(new StorageLocationDto(loc.Id, loc.Aisle, loc.Rack, loc.HangerNumber, loc.Code, false, null, null, null));
+        }
+
+        if (created.Count > 0) await unitOfWork.SaveChangesAsync(ct);
+        return Result.Success<IReadOnlyList<StorageLocationDto>>(created);
+    }
+
+    public async Task<Result<StorageLocationDto>> ReleaseStorageLocationAsync(Guid locationId, CancellationToken ct = default)
+    {
+        var loc = await orderStore.GetStorageLocationByIdAsync(locationId, ct);
+        if (loc is null)
+            return Dev2Result.Failure<StorageLocationDto>("Storage.NotFound", "Emplacement introuvable.");
+
+        if (loc.CurrentOrderItemId.HasValue)
+        {
+            var item = await orderStore.GetItemByIdAsync(loc.CurrentOrderItemId.Value, ct);
+            if (item is not null && item.StorageLocationId == loc.Id)
+            {
+                item.StorageLocationId = null;
+                item.StorageLocation = null;
+            }
+        }
+
+        loc.IsOccupied = false;
+        loc.CurrentOrderItemId = null;
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success(new StorageLocationDto(loc.Id, loc.Aisle, loc.Rack, loc.HangerNumber, loc.Code, false, null, null, null));
+    }
+
+    public Task<IReadOnlyList<UnassignedStorageItemDto>> GetUnassignedStorageItemsAsync(string? search = null, CancellationToken ct = default)
+        => orderStore.GetUnassignedStorageItemsAsync(search, ct);
+
+    public async Task<Result<OrderItemDto>> AutoAssignStorageAsync(Guid itemId, CancellationToken ct = default)
+    {
+        var free = await orderStore.GetFirstFreeStorageLocationAsync(ct);
+        if (free is null)
+            return Dev2Result.Failure<OrderItemDto>("Storage.NoFreeSlot", "Aucun cintre libre disponible. Créez de nouveaux emplacements.");
+
+        return await AssignStorageAsync(itemId, new AssignStorageRequest(free.Id), ct);
     }
 
     public async Task<Result<StorageLocationDto>> CreateStorageLocationAsync(CreateStorageLocationRequest request, CancellationToken ct = default)
@@ -891,6 +972,27 @@ public sealed class OrderService(
         target.CurrentOrderItemId = item.Id;
         item.StorageLocationId = target.Id;
         item.StorageLocation = target;
+
+        // Si l'article vient du contrôle qualité / finition, le rangement sur cintre le passe directement Prêt
+        var now = DateTimeOffset.UtcNow;
+        if (item.Status == DomainItemStatus.QualityCheck)
+        {
+            item.Status = DomainItemStatus.Ready;
+            item.ReadySince ??= now;
+            item.StatusHistory.Add(new ItemStatusHistory
+            {
+                BranchId = item.BranchId,
+                OrderItemId = item.Id,
+                FromStatus = DomainItemStatus.QualityCheck,
+                ToStatus = DomainItemStatus.Ready,
+                ChangedBy = currentUser.UserName ?? "System",
+                ChangedByUserId = currentUser.UserId,
+                ChangedAt = now,
+                Notes = $"Rangé sur le portant {target.Code}"
+            });
+            item.Order?.RefreshStatus(now);
+        }
+
         return Result.Success(MapItemToDto(item, includeQrSvg: false));
     }
 
@@ -928,7 +1030,14 @@ public sealed class OrderService(
         o.Items.OrderBy(i => i.QrCode).Select(i => MapItemToDto(i, includeQrSvg: true)).ToList(),
         o.Claims.OrderByDescending(c => c.OpenedAt).Select(MapClaimToDto).ToList(),
         o.CreatedAt,
-        o.RowVersion);
+        o.RowVersion,
+        o.InvoiceNumber,
+        o.ReceiptNumber,
+        o.DocumentLabel,
+        o.DocumentQrCode,
+        !string.IsNullOrWhiteSpace(o.DocumentQrCode) ? qrCodeService.GenerateSvg(o.DocumentQrCode) : null,
+        o.TrackingToken,
+        o.IsTrackingLinkExpired(DateTimeOffset.UtcNow));
 
     private OrderItemDto MapItemToDto(OrderItem i, bool includeQrSvg) => new(
         i.Id,

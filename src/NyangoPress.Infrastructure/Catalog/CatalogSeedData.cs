@@ -22,16 +22,20 @@ public sealed class CatalogSeeder(AppDbContext db) : ISeeder
         {
             var garments = new List<GarmentType>
             {
-                new() { BranchId = DefaultBranch.Id, Code = "SHIRT", Name = "Chemise / Polo", NameEn = "Shirt / Polo", Category = "Hauts", Icon = "Checkroom", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "TROUSERS", Name = "Pantalon / Jean", NameEn = "Trousers / Jeans", Category = "Bas", Icon = "Straighten", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "SUIT", Name = "Costume complet (2 pièces)", NameEn = "Full Suit (2 pcs)", Category = "Ensembles", Icon = "DryCleaning", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "DRESS", Name = "Robe classique", NameEn = "Classic Dress", Category = "Robes", Icon = "Woman", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "EVENING_DRESS", Name = "Robe de soirée / Mariage", NameEn = "Evening / Wedding Gown", Category = "Cérémonie", Icon = "AutoAwesome", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "BOUBOU", Name = "Grand Boubou / Tenue traditionnelle", NameEn = "Traditional Boubou / Attire", Category = "Traditionnels", Icon = "Style", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "JACKET", Name = "Veste / Blazer", NameEn = "Jacket / Blazer", Category = "Hauts", Icon = "WorkOutline", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "DUVET", Name = "Couette / Édredon", NameEn = "Duvet / Comforter", Category = "Maison", Icon = "Bed", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "CURTAIN", Name = "Rideau (le panneau)", NameEn = "Curtain (per panel)", Category = "Maison", Icon = "Curtains", IsActive = true },
-                new() { BranchId = DefaultBranch.Id, Code = "LEATHER", Name = "Article en cuir / Daim", NameEn = "Leather / Suede Item", Category = "Spécial", Icon = "VerifiedUser", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "SHIRT", Name = "Chemise / Polo", NameEn = "Shirt / Polo", Category = "Hauts", Icon = "Checkroom", ImageUrl = "_content/NyangoPress.UI/garments/shirt.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "TROUSERS", Name = "Pantalon / Jean", NameEn = "Trousers / Jeans", Category = "Bas", Icon = "Straighten", ImageUrl = "_content/NyangoPress.UI/garments/trousers.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "SUIT", Name = "Costume complet (2 pièces)", NameEn = "Full Suit (2 pcs)", Category = "Ensembles", Icon = "DryCleaning", ImageUrl = "_content/NyangoPress.UI/garments/suit.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "DRESS", Name = "Robe classique", NameEn = "Classic Dress", Category = "Robes", Icon = "Woman", ImageUrl = "_content/NyangoPress.UI/garments/dress.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "EVENING_DRESS", Name = "Robe de soirée / Mariage", NameEn = "Evening / Wedding Gown", Category = "Cérémonie", Icon = "AutoAwesome", ImageUrl = "_content/NyangoPress.UI/garments/dress.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "BOUBOU", Name = "Grand Boubou / Tenue traditionnelle", NameEn = "Traditional Boubou / Attire", Category = "Traditionnels", Icon = "Style", ImageUrl = "_content/NyangoPress.UI/garments/boubou.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "JACKET", Name = "Veste / Blazer / Manteau", NameEn = "Jacket / Blazer / Coat", Category = "Hauts", Icon = "WorkOutline", ImageUrl = "_content/NyangoPress.UI/garments/coat.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "SWEATER", Name = "Pull / Maille délicate", NameEn = "Sweater / Knitwear", Category = "Hauts", Icon = "Checkroom", ImageUrl = "_content/NyangoPress.UI/garments/sweater.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "SKIRT", Name = "Jupe plissée / Tailleur", NameEn = "Pleated / Tailored Skirt", Category = "Bas", Icon = "Woman", ImageUrl = "_content/NyangoPress.UI/garments/skirt.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "TIE", Name = "Cravate / Écharpe / Foulard", NameEn = "Tie / Scarf", Category = "Accessoires", Icon = "Style", ImageUrl = "_content/NyangoPress.UI/garments/tie.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "DUVET", Name = "Couette / Édredon", NameEn = "Duvet / Comforter", Category = "Maison", Icon = "Bed", ImageUrl = "_content/NyangoPress.UI/garments/duvet.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "CURTAIN", Name = "Rideau (le panneau)", NameEn = "Curtain (per panel)", Category = "Maison", Icon = "Curtains", ImageUrl = "_content/NyangoPress.UI/garments/curtain.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "CARPET", Name = "Tapis / Descentes de lit", NameEn = "Carpet / Rug", Category = "Maison", Icon = "Layers", ImageUrl = "_content/NyangoPress.UI/garments/carpet.svg", IsActive = true },
+                new() { BranchId = DefaultBranch.Id, Code = "LEATHER", Name = "Article en cuir / Daim", NameEn = "Leather / Suede Item", Category = "Spécial", Icon = "VerifiedUser", ImageUrl = "_content/NyangoPress.UI/garments/coat.svg", IsActive = true },
             };
             db.Set<GarmentType>().AddRange(garments);
             await db.SaveChangesAsync(ct);

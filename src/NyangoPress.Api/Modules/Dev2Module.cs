@@ -24,6 +24,7 @@ using NyangoPress.Infrastructure.Catalog;
 using NyangoPress.Infrastructure.Common;
 using NyangoPress.Infrastructure.Customers;
 using NyangoPress.Infrastructure.Delivery;
+using NyangoPress.Infrastructure.Documents;
 using NyangoPress.Infrastructure.Notifications;
 using NyangoPress.Infrastructure.Orders;
 using NyangoPress.Infrastructure.Persistence;
@@ -70,6 +71,7 @@ public sealed class Dev2Module : IModule
         services.AddScoped<IOrderQueries, OrderQueries>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddSingleton<IQrCodeService, QrCodeService>();
+        services.AddScoped<DocumentService>();
 
         // M09 Livraison & M14 Portail Public
         services.AddScoped<IDeliveryStore, DeliveryStore>();
