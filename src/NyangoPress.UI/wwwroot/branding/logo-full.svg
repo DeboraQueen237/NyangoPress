@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" width="640" height="160" role="img" aria-label="NyangoPress — Atelier Pressing Connecté">
+  <defs>
+    <linearGradient id="fBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3056" />
+      <stop offset="55%" stop-color="#14213D" />
+      <stop offset="100%" stop-color="#0A1326" />
+    </linearGradient>
+    <linearGradient id="fGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE08D" />
+      <stop offset="50%" stop-color="#EAB308" />
+      <stop offset="100%" stop-color="#C68816" />
+    </linearGradient>
+    <linearGradient id="fTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="55%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem Mark -->
+  <g transform="translate(16, 16) scale(0.5)">
+    <rect x="10" y="10" width="236" height="236" rx="54" fill="url(#fBg)" />
+    <rect x="18" y="18" width="220" height="220" rx="46" fill="none" stroke="url(#fGold)" stroke-width="3" stroke-opacity="0.6" />
+    <path d="M114 64 C114 50 144 48 146 64 C147 73 137 78 128 83 V92" fill="none" stroke="url(#fGold)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M128 92 L52 144 C45 149 48 160 57 160 H199 C208 160 211 149 204 144 Z" fill="none" stroke="url(#fTeal)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M78 182 C98 168 118 194 138 180 C156 168 170 186 184 176" fill="none" stroke="url(#fGold)" stroke-width="8" stroke-linecap="round" />
+    <path d="M188 62 L192 74 L204 78 L192 82 L188 94 L184 82 L172 78 L184 74 Z" fill="url(#fGold)" />
+    <path d="M72 78 L75 86 L83 89 L75 92 L72 100 L69 92 L61 89 L69 86 Z" fill="#5EEAD4" />
+  </g>
+
+  <!-- Wordmark -->
+  <text x="164" y="88" font-family="Poppins, 'Segoe UI', Inter, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1">
+    <tspan fill="#14213D">Nyango</tspan><tspan fill="#0D9488">Press</tspan>
+  </text>
+
+  <!-- Champagne Gold Accent Line -->
+  <rect x="166" y="102" width="128" height="3.5" rx="2" fill="url(#fGold)" />
+
+  <!-- Refined Tagline -->
+  <text x="166" y="128" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="3.5" fill="#475569">
+    ATELIER PRESSING CONNECTÉ
+  </text>
+</svg>
