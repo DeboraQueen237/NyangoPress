@@ -96,7 +96,7 @@ internal static class Dev2ApplicationExtensions
 
         var relativePath = saved.Value;
         var fileName = Path.GetFileName(relativePath);
-        return new StoredFileResult(fileName, relativePath, $"/api/files/{relativePath}", contentType, bytes.Length);
+        return new StoredFileResult(fileName, relativePath, relativePath, contentType, bytes.Length);
     }
 
     public static Task<NotificationReceipt> SendCustomerNotificationAsync(

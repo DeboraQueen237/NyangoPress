@@ -1,0 +1,79 @@
+<UserControl x:Class="NyangoPress.Desktop.Views.LoginView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.1*" />
+            <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Colonne gauche : Vitrine de marque Royal Atelier -->
+        <Border Grid.Column="0" Padding="48">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#0B1324" Offset="0" />
+                    <GradientStop Color="#14213D" Offset="0.6" />
+                    <GradientStop Color="#0D5C57" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+
+            <StackPanel VerticalAlignment="Center" MaxWidth="480">
+                <Border Background="#FFFFFF" CornerRadius="16" Padding="18,12" HorizontalAlignment="Left" Margin="0,0,0,28">
+                    <Image Source="pack://application:,,,/NyangoPress.Desktop;component/Assets/logo-full.png" Height="56" Stretch="Uniform" />
+                </Border>
+
+                <TextBlock Text="L'excellence du pressing moderne,&#x0a;100 % bureau Windows."
+                           FontSize="30" FontWeight="Bold" Foreground="#FFFFFF" LineHeight="38" TextWrapping="Wrap" />
+
+                <TextBlock Text="Conçu exclusivement pour le personnel du pressing : caisse visuelle, factures &amp; tickets QR uniques, rangement intelligent sur portants, suivi GPS livreur avec liens client expirables et notifications automatiques."
+                           FontSize="14" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,16,0,28" LineHeight="22" />
+
+                <Border Background="#162749" BorderBrush="#263B63" BorderThickness="1" CornerRadius="14" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="✓  Connexion directe MySQL 8.0 partagée (zéro serveur Web, zéro Docker)" Foreground="#5EEAD4" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,7" />
+                        <TextBlock Text="✓  Factures A4, Tickets thermiques 80 mm &amp; Étiquettes QR individuelles" Foreground="#E2E8F0" FontSize="12.5" Margin="0,0,0,7" />
+                        <TextBlock Text="✓  Rappels automatiques E-mail, WhatsApp, SMS &amp; alertes poste Windows" Foreground="#E2E8F0" FontSize="12.5" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Colonne droite : Connexion Personnel -->
+        <Grid Grid.Column="1" Background="{DynamicResource AppBgBrush}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Border Style="{StaticResource LuxuryCard}" MaxWidth="460" Width="440"
+                        VerticalAlignment="Center" HorizontalAlignment="Center" Margin="28" Padding="32">
+                    <StackPanel>
+                        <TextBlock Text="Connexion Personnel" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" />
+                        <TextBlock Text="Identifiez-vous avec votre compte employé MySQL 8.0" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,22" />
+
+                        <TextBlock Text="Identifiant ou e-mail" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,5" />
+                        <TextBox x:Name="LoginEmailBox" Text="admin@nyangopress.cm" Margin="0,0,0,14" />
+
+                        <TextBlock Text="Mot de passe" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,5" />
+                        <PasswordBox x:Name="LoginPasswordBox" Margin="0,0,0,12" KeyDown="OnPasswordKeyDown" />
+
+                        <TextBlock x:Name="LoginErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12.5"
+                                   FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+
+                        <Button x:Name="SignInButton" Content="Se connecter au poste" Style="{StaticResource TealButton}"
+                                Height="42" FontSize="14" Click="OnSignInClick" />
+
+                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,22,0,16" />
+
+                        <TextBlock Text="ACCÈS RAPIDE PAR PROFIL DU PRESSING" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10" />
+
+                        <UniformGrid Columns="2" Margin="0,0,0,4">
+                            <Button Tag="ADM" Content="👑 Admin (Direction)" Style="{StaticResource PrimaryButton}" Margin="0,0,6,8" Click="OnQuickRoleClick" />
+                            <Button Tag="MGR" Content="📊 Manager Atelier" Style="{StaticResource PrimaryButton}" Margin="6,0,0,8" Click="OnQuickRoleClick" />
+                            <Button Tag="CAI" Content="🧾 Caisse / Comptoir" Style="{StaticResource OutlineButton}" Margin="0,0,6,8" Click="OnQuickRoleClick" />
+                            <Button Tag="OPE" Content="⚙️ Opérateur Atelier" Style="{StaticResource OutlineButton}" Margin="6,0,0,8" Click="OnQuickRoleClick" />
+                        </UniformGrid>
+                        <Button Tag="LIV" Content="🚚 Livreur / Tournée GPS" Style="{StaticResource GoldButton}" Click="OnQuickRoleClick" />
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

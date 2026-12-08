@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -16,16 +15,16 @@ public sealed record InstallOptions
     public string InstallDir { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NyangoPress");
-    public bool IncludeLocalServer { get; init; } = true;
+    public bool AutoStartLocalMySql { get; init; } = true;
+    public bool DarkTheme { get; init; }
     public bool CreateDesktopShortcut { get; init; } = true;
     public bool CreateStartMenuShortcut { get; init; } = true;
     public string StationName { get; init; } = "Poste Comptoir Principal";
-    public string ApiBaseUrl { get; init; } = "http://localhost:5059";
-    public string MySqlConnectionString { get; init; } = "Server=localhost;Port=3306;Database=nyangopress;Uid=nyango;Pwd=NyangoPress2026!;AllowUserVariables=True;";
+    public string MySqlConnectionString { get; init; } =
+        "Server=localhost;Port=3306;Database=nyangopress;Uid=nyango;Pwd=NyangoPress2026!;AllowUserVariables=True;";
     public string SmtpHost { get; init; } = "localhost";
-    public int SmtpPort { get; init; } = 1025;
-    public string SmtpFromAddress { get; init; } = "no-reply@nyangopress.local";
-    public bool MirrorNotificationsToMailpit { get; init; } = true;
+    public int SmtpPort { get; init; } = 587;
+    public string SmtpFromAddress { get; init; } = "no-reply@nyangopress.cm";
 }
 
 public static class InstallerEngine
@@ -74,27 +73,40 @@ public static class InstallerEngine
         CancellationToken ct = default)
     {
         var fr = opts.Language == "fr";
-        progress.Report((5, fr ? "Arrêt des instances actives de NyangoPress..." : "Stopping running NyangoPress instances..."));
-        KillProcesses("NyangoPress.Desktop", "NyangoPress.Api");
+        progress.Report((5, fr ? "Arrêt des instances actives de NyangoPress Desktop..." : "Stopping running NyangoPress Desktop instances..."));
+        KillProcesses("NyangoPress.Desktop");
         await Task.Delay(350, ct);
 
         Directory.CreateDirectory(opts.InstallDir);
         var desktopDir = Path.Combine(opts.InstallDir, "Desktop");
-        var apiDir = Path.Combine(opts.InstallDir, "Api");
 
-        progress.Report((20, fr ? "Extraction et déploiement des composants Desktop..." : "Extracting and deploying Desktop components..."));
-        var deployedFromPayload = await TryDeployPayloadZipAsync(opts.InstallDir, opts.IncludeLocalServer, ct);
+        // Nettoyer d'éventuels anciens dossiers hérités d'une ancienne installation
+        var legacyApiDir = Path.Combine(opts.InstallDir, "Api");
+        if (Directory.Exists(legacyApiDir))
+        {
+            try
+            {
+                Directory.Delete(legacyApiDir, recursive: true);
+            }
+            catch (IOException ex)
+            {
+                Trace.WriteLine($"Nettoyage ancien dossier ignoré : {ex.Message}");
+            }
+        }
+
+        progress.Report((22, fr ? "Extraction et déploiement de NyangoPress Desktop (100 % natif)..." : "Extracting and deploying pure native NyangoPress Desktop..."));
+        var deployedFromPayload = await TryDeployPayloadZipAsync(opts.InstallDir, ct);
 
         if (!deployedFromPayload)
         {
-            progress.Report((32, fr ? "Copie depuis les binaires locaux compilés..." : "Copying from locally built binaries..."));
-            DeployFromLocalDirectories(desktopDir, apiDir, opts.IncludeLocalServer);
+            progress.Report((35, fr ? "Copie depuis les binaires locaux compilés..." : "Copying from locally built binaries..."));
+            DeployFromLocalDirectory(desktopDir);
         }
 
-        progress.Report((60, fr ? "Génération de la configuration du poste et de l'API..." : "Writing workstation & API configuration..."));
-        await WriteConfigsAsync(desktopDir, apiDir, opts, ct);
+        progress.Report((62, fr ? "Génération de la configuration MySQL 8.0 & Poste Desktop..." : "Writing MySQL 8.0 & Desktop station configuration..."));
+        await WriteConfigsAsync(desktopDir, opts, ct);
 
-        progress.Report((75, fr ? "Installation de l'icône et du désinstallateur Windows..." : "Installing application icon and Windows uninstaller..."));
+        progress.Report((76, fr ? "Installation de l'icône et du désinstallateur Windows..." : "Installing application icon and Windows uninstaller..."));
         var currentExe = Environment.ProcessPath;
         var uninstallExe = Path.Combine(opts.InstallDir, "NyangoPress.Uninstall.exe");
         if (!string.IsNullOrWhiteSpace(currentExe) && File.Exists(currentExe))
@@ -124,21 +136,21 @@ public static class InstallerEngine
         if (opts.CreateDesktopShortcut)
         {
             var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "NyangoPress Desktop.lnk");
-            CreateShortcut(lnk, desktopExe, string.Empty, desktopDir, iconPath, "NyangoPress — Suite Desktop Pressing");
+            CreateShortcut(lnk, desktopExe, string.Empty, desktopDir, iconPath, "NyangoPress — Logiciel Pressing 100 % Desktop");
         }
 
         if (opts.CreateStartMenuShortcut)
         {
             var startDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "NyangoPress");
             Directory.CreateDirectory(startDir);
-            CreateShortcut(Path.Combine(startDir, "NyangoPress Desktop.lnk"), desktopExe, string.Empty, desktopDir, iconPath, "NyangoPress — Suite Desktop Pressing");
+            CreateShortcut(Path.Combine(startDir, "NyangoPress Desktop.lnk"), desktopExe, string.Empty, desktopDir, iconPath, "NyangoPress — Logiciel Pressing 100 % Desktop");
             if (File.Exists(uninstallExe))
             {
                 CreateShortcut(Path.Combine(startDir, "Désinstaller NyangoPress.lnk"), uninstallExe, "--uninstall", opts.InstallDir, iconPath, "Désinstaller NyangoPress Desktop");
             }
         }
 
-        progress.Report((95, fr ? "Enregistrement dans Applications Windows..." : "Registering in Windows Installed Apps..."));
+        progress.Report((96, fr ? "Enregistrement dans Applications Windows..." : "Registering in Windows Installed Apps..."));
         RegisterUninstallEntry(opts.InstallDir, desktopExe, uninstallExe, iconPath);
 
         progress.Report((100, fr ? "Installation terminée avec succès !" : "Installation completed successfully!"));
@@ -150,8 +162,8 @@ public static class InstallerEngine
         installDir ??= GetExistingInstallLocation()
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NyangoPress");
 
-        log?.Invoke("Arrêt des processus NyangoPress...");
-        KillProcesses("NyangoPress.Desktop", "NyangoPress.Api");
+        log?.Invoke("Arrêt de NyangoPress Desktop...");
+        KillProcesses("NyangoPress.Desktop");
 
         var desktopShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "NyangoPress Desktop.lnk");
         if (File.Exists(desktopShortcut)) File.Delete(desktopShortcut);
@@ -170,7 +182,6 @@ public static class InstallerEngine
 
             if (insideInstallDir)
             {
-                // Suppression différée du répertoire après sortie du désinstallateur
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = "cmd.exe",
@@ -187,7 +198,7 @@ public static class InstallerEngine
         log?.Invoke("NyangoPress Desktop désinstallé proprement.");
     }
 
-    private static async Task<bool> TryDeployPayloadZipAsync(string installDir, bool includeLocalServer, CancellationToken ct)
+    private static async Task<bool> TryDeployPayloadZipAsync(string installDir, CancellationToken ct)
     {
         var asm = Assembly.GetExecutingAssembly();
         await using var embedded = asm.GetManifestResourceStream(EmbeddedPayloadResource);
@@ -201,14 +212,10 @@ public static class InstallerEngine
 
         if (zipStream is null)
         {
-            var adjacentPayloadDir = Path.Combine(AppContext.BaseDirectory, "payload");
-            if (Directory.Exists(Path.Combine(adjacentPayloadDir, "Desktop")))
+            var adjacentPayloadDir = Path.Combine(AppContext.BaseDirectory, "payload", "Desktop");
+            if (Directory.Exists(adjacentPayloadDir))
             {
-                CopyDirectory(Path.Combine(adjacentPayloadDir, "Desktop"), Path.Combine(installDir, "Desktop"));
-                if (includeLocalServer && Directory.Exists(Path.Combine(adjacentPayloadDir, "Api")))
-                {
-                    CopyDirectory(Path.Combine(adjacentPayloadDir, "Api"), Path.Combine(installDir, "Api"));
-                }
+                CopyDirectory(adjacentPayloadDir, Path.Combine(installDir, "Desktop"));
                 return true;
             }
             return false;
@@ -221,9 +228,6 @@ public static class InstallerEngine
             if (string.IsNullOrEmpty(entry.Name)) continue;
 
             var normalized = entry.FullName.Replace('/', '\\');
-            if (!includeLocalServer && normalized.StartsWith("Api\\", StringComparison.OrdinalIgnoreCase))
-                continue;
-
             var destPath = Path.GetFullPath(Path.Combine(installDir, normalized));
             if (!destPath.StartsWith(Path.GetFullPath(installDir), StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -237,7 +241,7 @@ public static class InstallerEngine
         return File.Exists(Path.Combine(installDir, "Desktop", "NyangoPress.Desktop.exe"));
     }
 
-    private static void DeployFromLocalDirectories(string desktopDir, string apiDir, bool includeLocalServer)
+    private static void DeployFromLocalDirectory(string desktopDir)
     {
         var repoRoot = FindSolutionRoot(AppContext.BaseDirectory)
             ?? throw new DirectoryNotFoundException("Aucun package payload.zip embarqué ni compilation locale trouvée. Exécutez installer/build-setup.ps1.");
@@ -246,84 +250,52 @@ public static class InstallerEngine
         if (deskSrc is null)
             throw new DirectoryNotFoundException("NyangoPress.Desktop n'est pas encore compilé.");
         CopyDirectory(deskSrc, desktopDir);
-
-        if (includeLocalServer)
-        {
-            var apiSrc = PickBuildFolder(Path.Combine(repoRoot, "src", "NyangoPress.Api", "bin"));
-            if (apiSrc is not null) CopyDirectory(apiSrc, apiDir);
-        }
     }
 
     private static string? PickBuildFolder(string binRoot)
     {
         var candidates = new[]
         {
-            Path.Combine(binRoot, "Release", "net10.0-windows10.0.19041.0"),
-            Path.Combine(binRoot, "Debug", "net10.0-windows10.0.19041.0"),
             Path.Combine(binRoot, "Release", "net10.0-windows"),
-            Path.Combine(binRoot, "Debug", "net10.0-windows"),
-            Path.Combine(binRoot, "Release", "net10.0"),
-            Path.Combine(binRoot, "Debug", "net10.0")
+            Path.Combine(binRoot, "Debug", "net10.0-windows")
         };
         return candidates.FirstOrDefault(Directory.Exists);
     }
 
-    private static async Task WriteConfigsAsync(string desktopDir, string apiDir, InstallOptions opts, CancellationToken ct)
+    private static async Task WriteConfigsAsync(string desktopDir, InstallOptions opts, CancellationToken ct)
     {
         Directory.CreateDirectory(desktopDir);
-        var stationJson = JsonSerializer.Serialize(new
+        var settingsJson = JsonSerializer.Serialize(new
         {
             stationName = opts.StationName,
-            stationRoleHint = opts.IncludeLocalServer ? "Poste Principal & Caisse" : "Poste Client LAN",
-            apiBaseUrl = opts.ApiBaseUrl.TrimEnd('/'),
-            autoStartLocalApi = opts.IncludeLocalServer,
+            mySqlConnectionString = opts.MySqlConnectionString,
+            autoStartLocalMySql = opts.AutoStartLocalMySql,
+            darkTheme = opts.DarkTheme,
+            language = opts.Language,
             minimizeToTrayOnClose = false,
             enableDesktopNotifications = true,
-            enableSoundAlerts = true,
-            thermalPrinterName = "Imprimante 80mm par défaut"
-        }, new JsonSerializerOptions { WriteIndented = true });
+            thermalPrinterName = "Imprimante 80mm par défaut",
+            smtpHost = opts.SmtpHost,
+            smtpPort = opts.SmtpPort,
+            smtpUsername = string.Empty,
+            smtpPassword = string.Empty,
+            smtpFromAddress = opts.SmtpFromAddress,
+            smtpUseStartTls = opts.SmtpPort == 587
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
 
-        await File.WriteAllTextAsync(Path.Combine(desktopDir, "desktop-config.json"), stationJson, Encoding.UTF8, ct);
+        var utf8NoBom = new UTF8Encoding(false);
+        await File.WriteAllTextAsync(Path.Combine(desktopDir, "desktop-settings.json"), settingsJson, utf8NoBom, ct);
 
-        // Écrire aussi dans %LocalAppData%\NyangoPress\desktop-config.json
         var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NyangoPress");
         Directory.CreateDirectory(appDataDir);
-        await File.WriteAllTextAsync(Path.Combine(appDataDir, "desktop-config.json"), stationJson, Encoding.UTF8, ct);
-
-        if (opts.IncludeLocalServer && Directory.Exists(apiDir))
-        {
-            var generatedJwtKey = RandomNumberGenerator.GetHexString(64);
-            var apiConfig = JsonSerializer.Serialize(new
-            {
-                ConnectionStrings = new { Default = opts.MySqlConnectionString },
-                Jwt = new { Key = generatedJwtKey },
-                Database = new { AutoMigrate = true },
-                Smtp = new
-                {
-                    Host = opts.SmtpHost,
-                    Port = opts.SmtpPort,
-                    Security = "None",
-                    FromAddress = opts.SmtpFromAddress,
-                    FromName = "NyangoPress"
-                },
-                Notifications = new
-                {
-                    UseFake = false,
-                    MirrorToMailpitWhenUnconfigured = opts.MirrorNotificationsToMailpit,
-                    ConnectionStringName = "Default"
-                }
-            }, new JsonSerializerOptions { WriteIndented = true });
-
-            await File.WriteAllTextAsync(Path.Combine(apiDir, "appsettings.Production.json"), apiConfig, Encoding.UTF8, ct);
-            await File.WriteAllTextAsync(Path.Combine(apiDir, "appsettings.Development.json"), apiConfig, Encoding.UTF8, ct);
-        }
+        await File.WriteAllTextAsync(Path.Combine(appDataDir, "desktop-settings.json"), settingsJson, utf8NoBom, ct);
     }
 
     private static void RegisterUninstallEntry(string installDir, string desktopExe, string uninstallExe, string iconPath)
     {
         using var key = Registry.CurrentUser.CreateSubKey(UninstallRegPath);
         key.SetValue("DisplayName", "NyangoPress Desktop");
-        key.SetValue("DisplayVersion", "1.0.0");
+        key.SetValue("DisplayVersion", "2.0.0");
         key.SetValue("Publisher", "NyangoPress");
         key.SetValue("InstallLocation", installDir);
         key.SetValue("DisplayIcon", File.Exists(iconPath) ? iconPath : desktopExe);

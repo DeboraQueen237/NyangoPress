@@ -8,7 +8,7 @@ public sealed record CatalogGarmentDto(
     string Category,
     string Icon,
     bool IsActive,
-    string ImageUrl = "_content/NyangoPress.UI/garments/shirt.svg");
+    string ImageUrl = "Assets/Garments/shirt.png");
 
 public sealed record UpsertCatalogGarmentRequest(
     string Code,

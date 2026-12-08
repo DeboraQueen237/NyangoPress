@@ -360,6 +360,17 @@ public sealed class DeliveryService(
         var customer = await customerStore.GetByIdAsync(delivery.CustomerId, includeDetails: false, ct);
         if (customer is not null)
         {
+            var latestLoc = delivery.DriverId.HasValue
+                ? await store.GetLatestDriverLocationAsync(delivery.DriverId.Value, ct)
+                : null;
+            var lat = latestLoc?.Latitude ?? delivery.DestinationLatitude ?? delivery.Zone?.CenterLatitude ?? 4.0511;
+            var lon = latestLoc?.Longitude ?? delivery.DestinationLongitude ?? delivery.Zone?.CenterLongitude ?? 9.7679;
+            var mapLink = string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "https://www.openstreetmap.org/?mlat={0:F5}&mlon={1:F5}#map=16/{0:F5}/{1:F5}",
+                lat,
+                lon);
+
             await notificationService.SendCustomerNotificationAsync(
                 templateKey,
                 customer.Id,
@@ -374,8 +385,8 @@ public sealed class DeliveryService(
                     ["DeliveryCode"] = delivery.OtpCode,
                     ["DeliveryWindow"] = string.IsNullOrWhiteSpace(delivery.TimeSlot) ? "Aujourd'hui" : delivery.TimeSlot,
                     ["DriverName"] = delivery.DriverName ?? string.Empty,
-                    ["TrackingUrl"] = !string.IsNullOrEmpty(delivery.Order?.TrackingToken)
-                        ? $"http://localhost:5059/track/{delivery.Order.TrackingToken}"
+                    ["TrackingUrl"] = !string.IsNullOrEmpty(delivery.Order?.TrackingToken) && !delivery.Order.IsTrackingLinkExpired(DateTimeOffset.UtcNow)
+                        ? $"{mapLink} (Ref:{delivery.Order.TrackingToken})"
                         : string.Empty
                 },
                 correlationId: $"delivery:{delivery.Id}:{delivery.Status}",

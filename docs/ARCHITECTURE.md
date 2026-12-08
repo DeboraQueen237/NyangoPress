@@ -4,49 +4,44 @@ Tous les diagrammes sont en Mermaid : ils s'affichent directement sur GitHub.
 
 ## 1. Vue d'ensemble
 
-Monolithe modulaire en couches. Chaque module métier (Orders, Payments, Notifications...) a un dossier dans chaque couche.
+Application **100 % Bureau Windows natif (WPF / C# 14 / .NET 10 LTS)** structurée en couches propres (conforme au cours POO C# 14 Desktop) : **zéro serveur Web, zéro Blazor, zéro WebView2, zéro Docker**.
 
 ```mermaid
 flowchart TB
-  subgraph Presentation
-    WEB["NyangoPress.Web<br/>Blazor + MudBlazor"]
-    API["NyangoPress.Api<br/>Endpoints, SignalR, Hangfire"]
-  end
-  APP["NyangoPress.Application<br/>Cas d'usage, interfaces, validateurs"]
-  INFRA["NyangoPress.Infrastructure<br/>EF Core, Identity, canaux, PDF, Excel"]
-  DOM["NyangoPress.Domain<br/>Entités, règles métier"]
-  SHARED["NyangoPress.Shared<br/>Contrats (DTO, constantes)"]
-  WEB --> SHARED
-  WEB -->|HTTP + SignalR| API
-  API --> APP
-  API --> INFRA
-  API --> SHARED
+  UI["NyangoPress.Desktop<br/>WPF XAML Natif (Thème Royal Atelier Clair/Sombre)"]
+  SETUP["NyangoPress.Setup<br/>Installateur & Désinstallateur Windows"]
+  APP["NyangoPress.Application<br/>Cas d'usage, interfaces, validateurs FluentValidation"]
+  INFRA["NyangoPress.Infrastructure<br/>EF Core 10 MySQL 8.0, Identity PBKDF2, QuestPDF, QRCoder, MailKit, Hangfire Outbox"]
+  DOM["NyangoPress.Domain<br/>Entités POO, règles métier, exceptions domaine"]
+  SHARED["NyangoPress.Shared<br/>Contrats DTO et énumérations partagés"]
+  DB[("MySQL 8.0 Partagée<br/>Réseau local 0.0.0.0:3306")]
+
+  UI --> APP
+  UI --> INFRA
+  UI --> SHARED
   INFRA --> APP
+  INFRA --> DB
   APP --> DOM
   APP --> SHARED
 ```
 
-**Règles de dépendance :** `Domain` ne dépend de rien. `Application` dépend de `Domain` et `Shared`. `Infrastructure` implémente les interfaces d'`Application`. `Web` ne parle jamais à la base : uniquement à l'API.
+**Règles de dépendance :** `Domain` ne dépend de rien. `Application` dépend uniquement de `Domain` et `Shared`. `Infrastructure` implémente les interfaces d'`Application` et parle directement à **MySQL 8.0**. `Desktop` orchestre l'interface WPF native via le conteneur d'injection de dépendances `.NET 10 Generic Host`.
 
-## 2. Déploiement sur le réseau local
+## 2. Déploiement sur le réseau local (sans serveur Web ni Docker)
 
 ```mermaid
 flowchart LR
-  subgraph PC["PC principal (IP fixe)"]
-    PG[("PostgreSQL 17")]
-    A["API + Hangfire"]
-    W["Web Blazor"]
-    A --- PG
-    W --> A
+  subgraph PC["Poste Principal (IP fixe LAN)"]
+    DB[("MySQL 8.0 Partagée<br/>0.0.0.0:3306")]
+    P1["NyangoPress.Desktop.exe<br/>Poste Comptoir Principal"]
+    P1 --- DB
   end
-  K["Poste de caisse"] --> W
-  P["Poste de production"] --> W
-  T["Tablette"] --> W
-  L["Téléphone livreur (PWA)"] --> W
-  A -->|SMTP| MAIL["E-mail"]
-  A -->|API| WA["WhatsApp Business"]
-  A -->|API| SMS["Fournisseur SMS"]
-  CLIENT["Client (portail de suivi)"] -->|Tunnel sécurisé, routes publiques seulement| W
+  P2["Poste Caisse<br/>NyangoPress.Desktop.exe"] --> DB
+  P3["Poste Atelier & Rangement<br/>NyangoPress.Desktop.exe"] --> DB
+  P4["Poste Manager<br/>NyangoPress.Desktop.exe"] --> DB
+  P1 -->|MailKit SMTP| MAIL["E-mail Clients"]
+  P1 -->|Meta Cloud API| WA["WhatsApp Business"]
+  P1 -->|Africa's Talking| SMS["SMS + Lien GPS OpenStreetMap expirant"]
 ```
 
 ## 3. Cas d'utilisation

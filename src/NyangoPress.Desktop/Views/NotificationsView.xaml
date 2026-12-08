@@ -1,0 +1,89 @@
+<UserControl x:Class="NyangoPress.Desktop.Views.NotificationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <!-- Bandeau d'exécution manuelle des jobs automatiques -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource LuxuryCard}" Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="Moteur de notifications automatiques &amp; Outbox MySQL 8.0" FontSize="15.5" FontWeight="Bold" />
+                    <TextBlock Text="Envoi automatique sur E-mail (SMTP MailKit), WhatsApp Cloud API, SMS Africa's Talking et alertes Windows In-App."
+                               FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" />
+                </StackPanel>
+
+                <Button x:Name="RunJobsBtn" Grid.Column="1" Content="⚡ Lancer rappels &amp; vider l'Outbox maintenant"
+                        Style="{StaticResource TealButton}" Click="OnRunJobsNowClick" />
+            </Grid>
+        </Border>
+
+        <TabControl>
+            <!-- ONGLET 1 : OUTBOX MYSQL -->
+            <TabItem Header="📤  Journal Outbox (E-mail / WhatsApp / SMS)">
+                <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0">
+                    <DataGrid x:Name="OutboxGrid">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding CreatedLabel}" Width="130" />
+                            <DataGridTextColumn Header="Canal" Binding="{Binding Channel}" Width="90" />
+                            <DataGridTextColumn Header="Modèle" Binding="{Binding TemplateKey}" Width="165" />
+                            <DataGridTextColumn Header="Destinataire" Binding="{Binding RecipientName}" Width="145" />
+                            <DataGridTextColumn Header="Adresse" Binding="{Binding RecipientAddress}" Width="155" />
+                            <DataGridTextColumn Header="Statut" Binding="{Binding Status}" Width="95" />
+                            <DataGridTextColumn Header="Message" Binding="{Binding Body}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </TabItem>
+
+            <!-- ONGLET 2 : ALERTES IN-APP DU PERSONNEL -->
+            <TabItem Header="🔔  Alertes internes personnel">
+                <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0">
+                    <DataGrid x:Name="InAppGrid">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding CreatedAt, StringFormat={}{0:dd/MM HH:mm}}" Width="115" />
+                            <DataGridTextColumn Header="Titre" Binding="{Binding Title}" Width="220" />
+                            <DataGridTextColumn Header="Contenu" Binding="{Binding Body}" Width="*" />
+                            <DataGridTextColumn Header="Lu" Binding="{Binding IsRead}" Width="65" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </TabItem>
+
+            <!-- ONGLET 3 : ENVOI MESSAGE DIRECT CLIENT -->
+            <TabItem Header="✉️  Envoyer une notification manuelle">
+                <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0" MaxWidth="660" HorizontalAlignment="Left">
+                    <StackPanel>
+                        <TextBlock Text="Envoyer un message promotionnel ou informatif à un client" FontSize="15" FontWeight="Bold" Margin="0,0,0,12" />
+                        <TextBlock Text="Client destinataire" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <ComboBox x:Name="CampaignCustomerCombo" DisplayMemberPath="FullName" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Message promotionnel" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBox x:Name="CampaignMessageBox" Height="78" TextWrapping="Wrap" AcceptsReturn="True"
+                                 Text="Profitez de -15 % sur le nettoyage de vos costumes et tenues traditionnelles cette semaine chez NyangoPress !" Margin="0,0,0,12" />
+
+                        <Button x:Name="SendCampaignBtn" Content="📤 Mettre en file &amp; expédier maintenant" Style="{StaticResource GoldButton}" Click="OnSendCampaignClick" />
+                    </StackPanel>
+                </Border>
+            </TabItem>
+
+            <!-- ONGLET 4 : MODÈLES DE MESSAGES -->
+            <TabItem Header="📝  Modèles de notifications (FR / EN)">
+                <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0">
+                    <DataGrid x:Name="TemplatesGrid">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Clé" Binding="{Binding Key}" Width="180" />
+                            <DataGridTextColumn Header="Canal" Binding="{Binding Channel}" Width="90" />
+                            <DataGridTextColumn Header="Langue" Binding="{Binding Language}" Width="65" />
+                            <DataGridTextColumn Header="Objet" Binding="{Binding Subject}" Width="200" />
+                            <DataGridTextColumn Header="Modèle" Binding="{Binding Body}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

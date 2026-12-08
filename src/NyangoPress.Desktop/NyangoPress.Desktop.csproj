@@ -1,9 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -13,24 +12,35 @@
     <AssemblyName>NyangoPress.Desktop</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyTitle>NyangoPress Desktop</AssemblyTitle>
-    <Product>NyangoPress Desktop</Product>
-    <Version>1.0.0</Version>
+    <Product>NyangoPress Desktop — Suite Pressing</Product>
+    <Version>2.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
-    <Content Update="wwwroot\**\*">
+    <Resource Include="Assets\logo-icon.png" />
+    <Resource Include="Assets\logo-full.png" />
+    <Resource Include="Assets\Garments\*.png" />
+    <Content Include="Assets\logo-icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\logo-full.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\app.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\NyangoPress.UI\NyangoPress.UI.csproj" />
+    <ProjectReference Include="..\NyangoPress.Domain\NyangoPress.Domain.csproj" />
     <ProjectReference Include="..\NyangoPress.Shared\NyangoPress.Shared.csproj" />
+    <ProjectReference Include="..\NyangoPress.Application\NyangoPress.Application.csproj" />
+    <ProjectReference Include="..\NyangoPress.Infrastructure\NyangoPress.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.130" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.*" />
   </ItemGroup>
 
 </Project>

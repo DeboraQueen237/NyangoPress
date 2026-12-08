@@ -32,7 +32,7 @@ public static class IdentityServiceCollectionExtensions
             })
             .AddRoles<AppRole>()
             .AddEntityFrameworkStores<AppDbContext>()
-            .AddDefaultTokenProviders()
+            .AddTokenProvider<AuthenticatorTokenProvider<AppUser>>(TokenOptions.DefaultAuthenticatorProvider)
             .AddPasswordValidator<CommonPasswordValidator>();
 
         // PBKDF2-HMAC-SHA512 avec sel aléatoire par mot de passe ; 210 000 itérations (recommandation OWASP).

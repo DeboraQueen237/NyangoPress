@@ -10,7 +10,7 @@ namespace NyangoPress.Infrastructure.Persistence;
 /// Contexte EF unique de l'application (MySQL 8.0 partagé en local / SQLite en tests).
 /// </summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<AppUser, AppRole, Guid>(options), IAppDbContext
+    : IdentityDbContext<AppUser, AppRole, Guid>(options), IAppDbContext, IUnitOfWork
 {
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -361,7 +361,7 @@ public sealed record GarmentOptionDto(
     string NameFr,
     string NameEn,
     string Category,
-    string ImageUrl = "_content/NyangoPress.UI/garments/shirt.svg");
+    string ImageUrl = "Assets/Garments/shirt.png");
 
 public sealed record ServiceOptionDto(
     string Code,

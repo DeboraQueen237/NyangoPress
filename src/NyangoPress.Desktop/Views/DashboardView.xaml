@@ -1,0 +1,109 @@
+<UserControl x:Class="NyangoPress.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <!-- Bandeau de bienvenue -->
+            <Border CornerRadius="16" Padding="24,20" Margin="0,0,0,18">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
+                        <GradientStop Color="#14213D" Offset="0" />
+                        <GradientStop Color="#1E3A5F" Offset="0.65" />
+                        <GradientStop Color="#0D6E68" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="WelcomeTitleText" Text="Bonjour sur NyangoPress Royal Atelier"
+                                   FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" />
+                        <TextBlock x:Name="WelcomeSubText" Text="Activité du pressing synchronisée en direct avec MySQL 8.0"
+                                   FontSize="13" Foreground="#CBD5E1" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="+ Nouveau dépôt (F2)" Style="{StaticResource GoldButton}" Click="OnGoPosClick" Margin="0,0,10,0" />
+                        <Button Content="🧥 Rangement (F5)" Style="{StaticResource TealButton}" Click="OnGoStorageClick" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 4 Cartes KPI -->
+            <UniformGrid Columns="4" Margin="0,0,0,18">
+                <Border Style="{StaticResource LuxuryCard}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="COMMANDES TOTALES" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock x:Name="KpiOrdersText" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="KpiReadyOrdersText" Text="0 prête(s) au retrait" FontSize="12" Foreground="{DynamicResource BrandTealBrush}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource LuxuryCard}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="CHIFFRE D'AFFAIRES ENCAISSÉ" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock x:Name="KpiRevenueText" Text="0 FCFA" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="KpiBalanceText" Text="Reste à encaisser : 0 FCFA" FontSize="12" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource LuxuryCard}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="PORTANTS &amp; RANGEMENT" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock x:Name="KpiStorageText" Text="0 / 0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrandTealBrush}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="KpiUnassignedText" Text="0 vêtement(s) à ranger" FontSize="12" Foreground="{DynamicResource BrandGoldBrush}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource LuxuryCard}" Margin="10,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="CLIENTS &amp; ALERTES STOCK" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock x:Name="KpiCustomersText" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="KpiLowStockText" Text="0 produit(s) sous seuil" FontSize="12" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Commandes récentes + Raccourcis rapides -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2.2*" />
+                    <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource LuxuryCard}" Margin="0,0,14,0">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <TextBlock Text="Dernières commandes du pressing" FontSize="15.5" FontWeight="Bold" />
+                            <Button Content="Voir toutes →" Style="{StaticResource OutlineButton}" HorizontalAlignment="Right" Padding="10,5" Click="OnGoOrdersClick" />
+                        </Grid>
+
+                        <DataGrid x:Name="RecentOrdersGrid" MaxHeight="380">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ticket" Binding="{Binding TicketNumber}" Width="145" />
+                                <DataGridTextColumn Header="Client" Binding="{Binding CustomerName}" Width="*" />
+                                <DataGridTextColumn Header="Pièces" Binding="{Binding ItemsSummary}" Width="75" />
+                                <DataGridTextColumn Header="Statut" Binding="{Binding StatusLabel}" Width="120" />
+                                <DataGridTextColumn Header="Total" Binding="{Binding TotalDisplay}" Width="115" />
+                                <DataGridTextColumn Header="Reste" Binding="{Binding BalanceDisplay}" Width="110" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
+                    <StackPanel>
+                        <TextBlock Text="Actions rapides métier" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,14" />
+                        <Button Content="🧾  Enregistrer un dépôt client" Style="{StaticResource TealButton}" Margin="0,0,0,10" HorizontalContentAlignment="Left" Click="OnGoPosClick" />
+                        <Button Content="⚙️  File atelier &amp; Scan QR" Style="{StaticResource PrimaryButton}" Margin="0,0,0,10" HorizontalContentAlignment="Left" Click="OnGoProductionClick" />
+                        <Button Content="🧥  Ranger les vêtements sur portants" Style="{StaticResource GoldButton}" Margin="0,0,0,10" HorizontalContentAlignment="Left" Click="OnGoStorageClick" />
+                        <Button Content="🚚  Suivi livraisons &amp; GPS livreurs" Style="{StaticResource OutlineButton}" Margin="0,0,0,10" HorizontalContentAlignment="Left" Click="OnGoDeliveryClick" />
+                        <Button Content="👔  Ajouter un vêtement au catalogue" Style="{StaticResource OutlineButton}" Margin="0,0,0,10" HorizontalContentAlignment="Left" Click="OnGoCatalogClick" />
+                        <Button Content="🔔  Rappels automatiques &amp; Outbox" Style="{StaticResource OutlineButton}" HorizontalContentAlignment="Left" Click="OnGoNotificationsClick" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

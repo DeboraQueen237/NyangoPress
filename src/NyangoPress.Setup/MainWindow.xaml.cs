@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         Page3.Visibility = _step == 3 ? Visibility.Visible : Visibility.Collapsed;
         Page4.Visibility = _step == 4 ? Visibility.Visible : Visibility.Collapsed;
 
-        var activeBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x7C, 0xF0, 0xFA));
+        var activeBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x5E, 0xEA, 0xD4));
         var idleBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x64, 0x74, 0x8B));
         var doneBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E));
 
@@ -36,7 +36,7 @@ public partial class MainWindow : Window
         {
             "1. Bienvenue",
             "2. Mode & Emplacement",
-            "3. Base & Messages Auto",
+            "3. Base MySQL & Messagerie",
             "4. Déploiement",
             "5. Terminé"
         };
@@ -105,20 +105,19 @@ public partial class MainWindow : Window
         CancelBtn.IsEnabled = false;
         InstallLogBox.Clear();
 
-        var port = int.TryParse(SmtpPortBox.Text.Trim(), out var p) ? p : 1025;
+        var port = int.TryParse(SmtpPortBox.Text.Trim(), out var p) ? p : 587;
         var opts = new InstallOptions
         {
             Language = LangEn.IsChecked == true ? "en" : "fr",
             InstallDir = InstallDirBox.Text.Trim(),
-            IncludeLocalServer = ModeFull.IsChecked == true,
+            AutoStartLocalMySql = ModeFull.IsChecked == true,
+            DarkTheme = DarkThemeCheck.IsChecked == true,
             CreateDesktopShortcut = DesktopShortcutCheck.IsChecked == true,
             CreateStartMenuShortcut = StartMenuShortcutCheck.IsChecked == true,
             StationName = StationNameBox.Text.Trim(),
-            ApiBaseUrl = ApiUrlBox.Text.Trim(),
             MySqlConnectionString = MySqlConnBox.Text.Trim(),
             SmtpHost = SmtpHostBox.Text.Trim(),
-            SmtpPort = port,
-            MirrorNotificationsToMailpit = MirrorMailpitCheck.IsChecked == true
+            SmtpPort = port
         };
 
         var progress = new Progress<(int Percent, string Message)>(u =>
@@ -135,7 +134,7 @@ public partial class MainWindow : Window
             FinishSummaryText.Text =
                 $"Dossier : {opts.InstallDir}{Environment.NewLine}" +
                 $"Poste : {opts.StationName}{Environment.NewLine}" +
-                $"API : {opts.ApiBaseUrl}{(opts.IncludeLocalServer ? " (moteur local inclus)" : "")}{Environment.NewLine}" +
+                $"Mode MySQL : {(opts.AutoStartLocalMySql ? "Poste Principal (MySQL 8.0 local partagé)" : "Poste Client Réseau Local")}{Environment.NewLine}" +
                 $"Exécutable : {_installedDesktopExe}";
             _step = 4;
             UpdateStepUi();
