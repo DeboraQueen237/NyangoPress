@@ -2,10 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/NyangoPress.Api/NyangoPress.Api.csproj" />
     <Project Path="src/NyangoPress.Application/NyangoPress.Application.csproj" />
+    <Project Path="src/NyangoPress.Desktop/NyangoPress.Desktop.csproj" />
     <Project Path="src/NyangoPress.Domain/NyangoPress.Domain.csproj" />
     <Project Path="src/NyangoPress.Infrastructure/NyangoPress.Infrastructure.csproj" />
+    <Project Path="src/NyangoPress.Setup/NyangoPress.Setup.csproj" />
     <Project Path="src/NyangoPress.Shared/NyangoPress.Shared.csproj" />
-    <Project Path="src/NyangoPress.Web/NyangoPress.Web.csproj" />
+    <Project Path="src/NyangoPress.UI/NyangoPress.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NyangoPress.IntegrationTests/NyangoPress.IntegrationTests.csproj" />

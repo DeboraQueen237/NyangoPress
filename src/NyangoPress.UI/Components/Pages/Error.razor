@@ -1,0 +1,18 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Erreur — NyangoPress Desktop</PageTitle>
+
+<MudAlert Severity="Severity.Error" Class="my-4">
+    <b>Une erreur inattendue est survenue.</b>
+    @if (!string.IsNullOrEmpty(RequestId))
+    {
+        <div class="mt-1">Référence : <code>@RequestId</code></div>
+    }
+</MudAlert>
+
+@code {
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() => RequestId = Activity.Current?.Id;
+}
