@@ -485,3 +485,10 @@ $RECYCLE.BIN/
 logs/
 *.log
 /src/NyangoPress.Api/storage/
+dist/
+installer/_stage/
+installer/payload.zip
+installer/Output/
+dist/
+installer/_stage/
+installer/payload.zip

@@ -34,7 +34,7 @@ public sealed class NyangoPressApiFactory : WebApplicationFactory<Program>, IAsy
         {
             cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Default"] = "Host=localhost;Port=5433;Database=nyangopress_test;Username=nyango;Password=test",
+                ["ConnectionStrings:Default"] = "Server=localhost;Port=3306;Database=nyangopress_test;Uid=nyango;Pwd=test;",
                 ["Jwt:Key"] = "NYANGOPRESS_TEST_JWT_SIGNING_KEY_AT_LEAST_64_CHARS_LONG_FOR_HMAC_SHA256",
                 ["Database:AutoMigrate"] = "false",
                 ["Notifications:UseFake"] = "true",

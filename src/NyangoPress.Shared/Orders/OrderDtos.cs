@@ -60,7 +60,28 @@ public sealed record StorageLocationDto(
     bool IsOccupied,
     Guid? CurrentOrderItemId,
     string? CurrentTicketNumber,
-    string? CurrentItemLabel);
+    string? CurrentItemLabel,
+    Guid? CurrentOrderId = null,
+    string? CurrentCustomerName = null,
+    string? CurrentGarmentImageUrl = null);
+
+public sealed record BulkCreateStorageLocationsRequest(
+    string Aisle,
+    string Rack,
+    int StartNumber,
+    int Count);
+
+public sealed record UnassignedStorageItemDto(
+    Guid ItemId,
+    Guid OrderId,
+    string TicketNumber,
+    string QrCode,
+    string CustomerName,
+    string GarmentCode,
+    string GarmentName,
+    string GarmentImageUrl,
+    string ServiceName,
+    ItemStatus Status);
 
 public sealed record ItemPhotoDto(
     Guid Id,
@@ -173,7 +194,14 @@ public sealed record OrderDto(
     IReadOnlyList<OrderItemDto> Items,
     IReadOnlyList<ClaimDto> Claims,
     DateTimeOffset CreatedAt,
-    long RowVersion);
+    long RowVersion,
+    string InvoiceNumber = "",
+    string ReceiptNumber = "",
+    string DocumentLabel = "",
+    string DocumentQrCode = "",
+    string? DocumentQrSvg = null,
+    string TrackingToken = "",
+    bool IsTrackingExpired = false);
 
 public sealed record ProductionItemCardDto(
     Guid ItemId,
@@ -332,7 +360,8 @@ public sealed record GarmentOptionDto(
     string Code,
     string NameFr,
     string NameEn,
-    string Category);
+    string Category,
+    string ImageUrl = "_content/NyangoPress.UI/garments/shirt.svg");
 
 public sealed record ServiceOptionDto(
     string Code,

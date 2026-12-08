@@ -1,0 +1,78 @@
+@implements IAsyncDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject SignalRService SignalR
+@inject LanguageService L
+@inject NavigationManager Nav
+@inject IDesktopHostBridge HostBridge
+@inject IJSRuntime JS
+
+@if (Session.IsAuthenticated)
+{
+    <MudBadge Content="@_unreadCount" Visible="@(_unreadCount > 0)" Color="Color.Error" Overlap="true">
+        <MudIconButton Icon="@(_unreadCount > 0 ? Icons.Material.Filled.NotificationsActive : Icons.Material.Outlined.Notifications)"
+                       Color="Color.Primary"
+                       Href="/notifications"
+                       aria-label="@L.T("Nav.Notifications")" />
+    </MudBadge>
+}
+
+@code {
+    private int _unreadCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.OnChange += HandleSessionChanged;
+        SignalR.OnNotificationReceived += HandleNotificationReceived;
+        if (Session.IsAuthenticated)
+        {
+            await RefreshCountAsync();
+            await SignalR.ConnectNotificationsHubAsync();
+        }
+    }
+
+    private async void HandleSessionChanged()
+    {
+        if (Session.IsAuthenticated)
+        {
+            await RefreshCountAsync();
+            await SignalR.ConnectNotificationsHubAsync();
+        }
+        else
+        {
+            _unreadCount = 0;
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async void HandleNotificationReceived(InAppAlertDto alert)
+    {
+        _unreadCount++;
+        var cfg = await HostBridge.GetStationConfigAsync();
+        if (cfg.EnableDesktopNotifications)
+        {
+            HostBridge.ShowDesktopToast(alert.Title, alert.Body);
+        }
+        if (cfg.EnableSoundAlerts)
+        {
+            try { await JS.InvokeVoidAsync("nyangoPress.chime"); } catch { }
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshCountAsync()
+    {
+        var res = await Api.GetUnreadNotificationCountAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            _unreadCount = res.Data.Count;
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Session.OnChange -= HandleSessionChanged;
+        SignalR.OnNotificationReceived -= HandleNotificationReceived;
+        return ValueTask.CompletedTask;
+    }
+}

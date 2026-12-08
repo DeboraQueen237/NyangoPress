@@ -7,7 +7,8 @@ public sealed record CatalogGarmentDto(
     string NameEn,
     string Category,
     string Icon,
-    bool IsActive);
+    bool IsActive,
+    string ImageUrl = "_content/NyangoPress.UI/garments/shirt.svg");
 
 public sealed record UpsertCatalogGarmentRequest(
     string Code,
@@ -15,7 +16,9 @@ public sealed record UpsertCatalogGarmentRequest(
     string NameEn,
     string Category,
     string Icon,
-    bool IsActive);
+    bool IsActive,
+    string? ImageUrl = null,
+    decimal? DefaultBasePrice = null);
 
 public sealed record CatalogServiceDto(
     Guid Id,

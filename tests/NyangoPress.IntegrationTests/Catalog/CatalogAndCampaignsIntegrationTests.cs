@@ -72,6 +72,11 @@ public sealed class CatalogAndCampaignsIntegrationTests(NyangoPressApiFactory fa
             JsonOpts);
         saveRemResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
+        var runRemResp = await manager.PostAsync("/api/campaigns/reminders/run", null);
+        runRemResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var runResult = await runRemResp.Content.ReadFromJsonAsync<OutboxRunResultDto>(JsonOpts);
+        runResult.Should().NotBeNull();
+
         var fake = factory.Services.GetRequiredService<FakeNotificationService>();
         var before = fake.Sent.Count;
 

@@ -9,5 +9,6 @@ public class GarmentType : BaseEntity
     public string NameEn { get; set; } = string.Empty;
     public string Category { get; set; } = "Hauts";
     public string Icon { get; set; } = "Checkroom";
+    public string ImageUrl { get; set; } = "_content/NyangoPress.UI/garments/shirt.svg";
     public bool IsActive { get; set; } = true;
 }

@@ -190,6 +190,55 @@ public sealed class OrderStore(AppDbContext db) : IOrderStore
     public Task<StorageLocation?> GetStorageLocationByIdAsync(Guid id, CancellationToken ct = default)
         => db.Set<StorageLocation>().FirstOrDefaultAsync(l => l.Id == id, ct);
 
+    public Task<StorageLocation?> GetFirstFreeStorageLocationAsync(CancellationToken ct = default)
+        => db.Set<StorageLocation>()
+            .Where(l => !l.IsOccupied)
+            .OrderBy(l => l.Aisle).ThenBy(l => l.Rack).ThenBy(l => l.HangerNumber)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<UnassignedStorageItemDto>> GetUnassignedStorageItemsAsync(string? search = null, CancellationToken ct = default)
+    {
+        var q = db.Set<OrderItem>()
+            .AsNoTracking()
+            .Include(i => i.Order)!.ThenInclude(o => o!.Customer)
+            .Where(i => i.StorageLocationId == null
+                        && i.Status != DomainItemStatus.Delivered
+                        && i.Status != DomainItemStatus.Cancelled
+                        && i.Status != DomainItemStatus.Auctioned);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            q = q.Where(i =>
+                i.QrCode.Contains(term)
+                || i.GarmentName.Contains(term)
+                || (i.Order != null && i.Order.TicketNumber.Contains(term))
+                || (i.Order != null && i.Order.Customer != null && i.Order.Customer.FullName.Contains(term)));
+        }
+
+        var rawItems = await q.ToListAsync(ct);
+        var items = rawItems
+            .OrderByDescending(i => i.Status == DomainItemStatus.QualityCheck || i.Status == DomainItemStatus.Ready)
+            .ThenBy(i => i.CreatedAt)
+            .Take(80)
+            .ToList();
+
+        var imgMap = await db.Set<NyangoPress.Domain.Catalog.GarmentType>().AsNoTracking()
+            .ToDictionaryAsync(g => g.Code, g => g.ImageUrl, StringComparer.OrdinalIgnoreCase, ct);
+
+        return items.Select(i => new UnassignedStorageItemDto(
+            i.Id,
+            i.OrderId,
+            i.Order?.TicketNumber ?? string.Empty,
+            i.QrCode,
+            i.Order?.Customer?.FullName ?? string.Empty,
+            i.GarmentCode,
+            i.GarmentName,
+            imgMap.TryGetValue(i.GarmentCode, out var img) ? img : NyangoPress.Infrastructure.Catalog.CatalogService.DefaultStyleImageFor(i.GarmentCode),
+            i.ServiceName,
+            i.Status.ToShared())).ToList();
+    }
+
     public Task<bool> StorageLocationCodeExistsAsync(string code, CancellationToken ct = default)
         => db.Set<StorageLocation>().AnyAsync(l => l.Code == code, ct);
 

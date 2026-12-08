@@ -1,5 +1,5 @@
 using Hangfire;
-using Hangfire.PostgreSql;
+using Hangfire.InMemory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -87,17 +87,12 @@ public static class NotificationsModule
             services.AddScoped<INotificationChannelSender>(sp =>
                 new FakeChannel(NotificationChannel.Sms, sp.GetRequiredService<ILogger<FakeChannel>>()));
 
-        // Hangfire, stocké dans la même base PostgreSQL (schéma « hangfire », créé automatiquement)
-        var connectionName = configuration.GetValue("Notifications:ConnectionStringName", "DefaultConnection")!;
-        var connectionString = configuration.GetConnectionString(connectionName)
-            ?? throw new InvalidOperationException(
-                $"Chaîne de connexion « {connectionName} » introuvable pour Hangfire (Notifications:ConnectionStringName).");
-
+        // Hangfire (planificateur en mémoire léger + table Outbox MySQL durable pour zéro perte de message)
         services.AddHangfire(config => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
+            .UseInMemoryStorage());
         services.AddHangfireServer(options => options.WorkerCount = 2);
 
         services.AddHostedService<NotificationsStartup>();

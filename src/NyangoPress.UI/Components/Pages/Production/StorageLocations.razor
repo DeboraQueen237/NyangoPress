@@ -1,0 +1,322 @@
+@page "/storage"
+@implements IDisposable
+@inject ApiClient Api
+@inject AuthSessionService Session
+@inject LanguageService L
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>NyangoPress — @L.T("Storage.Title")</PageTitle>
+
+<NpPageHeader Title="@(L.IsFrench ? "Rangement & Plan des Portants" : "Garment Storage & Rack Map")"
+              Subtitle="@(L.IsFrench ? "Rangez chaque vêtement sur un cintre numéroté en 1 clic (auto ou sélection directe) et suivez l'occupation en direct" : "Hang garments onto numbered racks in 1 click (auto or direct slot selection) with live occupancy")"
+              Icon="@Icons.Material.Filled.Inventory2">
+    <Actions>
+        @if (Session.IsAuthenticated)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.ViewModule" OnClick="@(() => _showBulk = true)">
+                @(L.IsFrench ? "Générer un portant (lot)" : "Bulk Create Rack")
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddLocation" OnClick="@(() => _showNew = true)">
+                @L.T("Storage.NewLocation")
+            </MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" Color="Color.Primary" OnClick="LoadAsync" />
+        }
+    </Actions>
+</NpPageHeader>
+
+@if (!Session.IsAuthenticated)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">@L.T("Common.SignInRequired")</MudAlert>
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="6" sm="3">
+            <NpKpiCard Label="@(L.IsFrench ? "Cintres totaux" : "Total Hangers")" Value="@_locations.Count.ToString()" Icon="@Icons.Material.Filled.Checkroom" Color="Color.Primary" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+            <NpKpiCard Label="@(L.IsFrench ? "Cintres libres" : "Free Slots")" Value="@_locations.Count(x => !x.IsOccupied).ToString()" Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+            <NpKpiCard Label="@(L.IsFrench ? "Cintres occupés" : "Occupied")" Value="@_locations.Count(x => x.IsOccupied).ToString()" Icon="@Icons.Material.Filled.Inventory2" Color="Color.Warning" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+            <NpKpiCard Label="@(L.IsFrench ? "À ranger" : "Awaiting Storage")" Value="@_unassigned.Count.ToString()" Icon="@Icons.Material.Filled.PendingActions" Color="Color.Info" />
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid Spacing="4">
+        <!-- Colonne gauche : Vêtements en attente de rangement -->
+        <MudItem xs="12" lg="4">
+            <NpCard Title="@(L.IsFrench ? $"Vêtements à ranger ({_unassigned.Count})" : $"Garments to Store ({_unassigned.Count})")" Icon="@Icons.Material.Filled.DryCleaning">
+                <ChildContent>
+                    <MudTextField T="string" Value="_itemSearch" ValueChanged="OnItemSearchChanged" DebounceInterval="200" Immediate="true"
+                                  Placeholder="@(L.IsFrench ? "Scanner QR, ticket NP-... ou client" : "Scan QR, ticket, or customer")"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.QrCodeScanner" Class="mb-3" />
+
+                    @if (_selectedItem is not null)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                            @(L.IsFrench
+                                ? $"Sélectionné : {_selectedItem.GarmentName} ({_selectedItem.TicketNumber}). Cliquez sur un cintre vert libre à droite !"
+                                : $"Selected: {_selectedItem.GarmentName} ({_selectedItem.TicketNumber}). Click any green free hanger on the right!")
+                        </MudAlert>
+                    }
+
+                    @if (_unassigned.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Success" Dense="true">
+                            @(L.IsFrench ? "Tous les vêtements actifs sont déjà rangés sur portant !" : "All active garments are stored on racks!")
+                        </MudAlert>
+                    }
+                    else
+                    {
+                        <MudStack Spacing="2" Style="max-height:540px;overflow-y:auto;">
+                            @foreach (var item in _unassigned)
+                            {
+                                var isSelected = _selectedItem?.ItemId == item.ItemId;
+                                <MudPaper Elevation="@(isSelected ? 3 : 0)" Class="pa-3 rounded-xl"
+                                          Style="@($"border:2px solid {(isSelected ? "#0D9488" : "var(--mud-palette-lines-default)")};cursor:pointer;")"
+                                          @onclick="@(() => _selectedItem = isSelected ? null : item)">
+                                    <div class="d-flex align-center gap-3">
+                                        <img src="@ResolveImg(item.GarmentImageUrl)" alt="@item.GarmentName"
+                                             style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid var(--mud-palette-lines-default);" />
+                                        <div style="flex:1;min-width:0;">
+                                            <div class="d-flex justify-space-between align-center">
+                                                <MudText Typo="Typo.subtitle2" Style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@item.GarmentName</MudText>
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@item.Status</MudChip>
+                                            </div>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block"><b>@item.TicketNumber</b> · @item.CustomerName</MudText>
+                                            <MudText Typo="Typo.caption" Style="font-family:Consolas;opacity:.75;">@item.QrCode</MudText>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex justify-end gap-2 mt-2">
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
+                                                   OnClick="@(() => _selectedItem = item)">
+                                            @(isSelected ? (L.IsFrench ? "Choisissez un cintre →" : "Pick slot →") : (L.IsFrench ? "Choisir cintre" : "Pick slot"))
+                                        </MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AutoFixHigh"
+                                                   OnClick="@(() => AutoStoreAsync(item))" Disabled="_busy">
+                                            @(L.IsFrench ? "Ranger auto" : "Auto-store")
+                                        </MudButton>
+                                    </div>
+                                </MudPaper>
+                            }
+                        </MudStack>
+                    }
+                </ChildContent>
+            </NpCard>
+        </MudItem>
+
+        <!-- Colonne droite : Plan visuel interactif des portants -->
+        <MudItem xs="12" lg="8">
+            <MudPaper Elevation="1" Class="pa-4 mb-3 rounded-xl" Style="border:1px solid var(--mud-palette-lines-default);">
+                <div class="d-flex flex-wrap gap-3 align-center">
+                    <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" DebounceInterval="200" Immediate="true"
+                                  Placeholder="Filtrer portant (ex: A-R1-01)..." Variant="Variant.Outlined" Margin="Margin.Dense" Style="flex:1;min-width:180px;" />
+                    <MudChip T="string" Color="@(_occupiedFilter is null ? Color.Primary : Color.Default)" OnClick="@(() => SetFilter(null))">@L.T("Customers.All")</MudChip>
+                    <MudChip T="string" Color="@(_occupiedFilter == false ? Color.Success : Color.Default)" OnClick="@(() => SetFilter(false))">@L.T("Storage.Free")</MudChip>
+                    <MudChip T="string" Color="@(_occupiedFilter == true ? Color.Warning : Color.Default)" OnClick="@(() => SetFilter(true))">@L.T("Storage.Occupied")</MudChip>
+                </div>
+            </MudPaper>
+
+            @foreach (var rackGroup in _locations.GroupBy(l => $"{(L.IsFrench ? "Allée" : "Aisle")} {l.Aisle} · Portant {l.Rack}"))
+            {
+                <MudText Typo="Typo.subtitle1" Style="font-weight:700;" Class="mb-2 mt-3">@rackGroup.Key (@rackGroup.Count(x => !x.IsOccupied) @(L.IsFrench ? "libre(s)" : "free"))</MudText>
+                <MudGrid Spacing="2" Class="mb-3">
+                    @foreach (var loc in rackGroup)
+                    {
+                        var canClickAssign = !loc.IsOccupied && _selectedItem is not null;
+                        <MudItem xs="6" sm="4" md="3">
+                            <MudPaper Elevation="@(canClickAssign ? 3 : 1)" Class="pa-3 rounded-xl np-card-hover"
+                                      Style="@($"border:2px solid {(loc.IsOccupied ? "#D99B26" : canClickAssign ? "#0D9488" : "#15803D")};cursor:{(canClickAssign ? "pointer" : "default")};")"
+                                      @onclick="@(() => OnSlotClickedAsync(loc))">
+                                <div class="d-flex justify-space-between align-center">
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight:800;">@loc.Code</MudText>
+                                    <MudIcon Icon="@(loc.IsOccupied ? Icons.Material.Filled.Checkroom : Icons.Material.Filled.CheckCircleOutline)"
+                                             Color="@(loc.IsOccupied ? Color.Warning : Color.Success)" Size="Size.Small" />
+                                </div>
+                                @if (loc.IsOccupied)
+                                {
+                                    <MudText Typo="Typo.caption" Style="font-weight:700;" Class="d-block mt-1">@loc.CurrentTicketNumber</MudText>
+                                    @if (!string.IsNullOrWhiteSpace(loc.CurrentCustomerName))
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Primary" Class="d-block">@loc.CurrentCustomerName</MudText>
+                                    }
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">@loc.CurrentItemLabel</MudText>
+                                    <div class="d-flex gap-1 mt-2">
+                                        @if (loc.CurrentOrderId.HasValue)
+                                        {
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => Nav.NavigateTo($"/orders/{loc.CurrentOrderId}"))">
+                                                @(L.IsFrench ? "Ticket" : "Order")
+                                            </MudButton>
+                                        }
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="@(() => ReleaseSlotAsync(loc))" Disabled="_busy">
+                                            @(L.IsFrench ? "Libérer" : "Release")
+                                        </MudButton>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Success" Class="d-block mt-1">
+                                        @(canClickAssign ? (L.IsFrench ? "Cliquer pour ranger ici" : "Click to assign here") : L.T("Storage.Available"))
+                                    </MudText>
+                                }
+                            </MudPaper>
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+        </MudItem>
+    </MudGrid>
+}
+
+<MudDialog @bind-Visible="_showNew" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
+    <TitleContent><MudText Typo="Typo.h6">@L.T("Storage.CreateTitle")</MudText></TitleContent>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <MudTextField @bind-Value="_aisle" Label="@L.T("Storage.Aisle")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_rack" Label="@L.T("Storage.Rack")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_hanger" Label="@L.T("Storage.Hanger")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _showNew = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">@L.T("Common.Create")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_showBulk" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
+    <TitleContent><MudText Typo="Typo.h6">@(L.IsFrench ? "Générer un portant complet" : "Bulk Generate Rack")</MudText></TitleContent>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <MudTextField @bind-Value="_bulkAisle" Label="@L.T("Storage.Aisle")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField @bind-Value="_bulkRack" Label="@L.T("Storage.Rack")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField @bind-Value="_bulkStart" Label="@(L.IsFrench ? "N° de début" : "Start #")" Min="1" Max="999" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField @bind-Value="_bulkCount" Label="@(L.IsFrench ? "Nombre de cintres (1-50)" : "Count (1-50)")" Min="1" Max="50" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _showBulk = false)">@L.T("Common.Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="BulkCreateAsync">@L.T("Common.Create")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<StorageLocationDto> _locations = [];
+    private List<UnassignedStorageItemDto> _unassigned = [];
+    private UnassignedStorageItemDto? _selectedItem;
+    private bool? _occupiedFilter;
+    private string? _search;
+    private string? _itemSearch;
+    private bool _showNew;
+    private bool _showBulk;
+    private bool _busy;
+    private string _aisle = "C";
+    private string _rack = "R1";
+    private string _hanger = "01";
+    private string _bulkAisle = "C";
+    private string _bulkRack = "R1";
+    private int _bulkStart = 1;
+    private int _bulkCount = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += HandleLang;
+        if (Session.IsAuthenticated) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var locTask = Api.GetStorageLocationsAsync(_occupiedFilter, _search);
+        var itemsTask = Api.GetUnassignedStorageItemsAsync(_itemSearch);
+        await Task.WhenAll(locTask, itemsTask);
+
+        if (locTask.Result.IsSuccess && locTask.Result.Data is not null) _locations = locTask.Result.Data.ToList();
+        if (itemsTask.Result.IsSuccess && itemsTask.Result.Data is not null) _unassigned = itemsTask.Result.Data.ToList();
+        if (_selectedItem is not null && !_unassigned.Any(i => i.ItemId == _selectedItem.ItemId)) _selectedItem = null;
+    }
+
+    private async Task OnSearchChanged(string v) { _search = v; await LoadAsync(); }
+    private async Task OnItemSearchChanged(string v) { _itemSearch = v; await LoadAsync(); }
+    private async Task SetFilter(bool? occ) { _occupiedFilter = occ; await LoadAsync(); }
+
+    private async Task AutoStoreAsync(UnassignedStorageItemDto item)
+    {
+        _busy = true;
+        var res = await Api.AutoAssignStorageAsync(item.ItemId);
+        _busy = false;
+        if (res.IsSuccess && res.Data is not null)
+        {
+            Snackbar.Add(L.IsFrench
+                ? $"{item.GarmentName} rangé automatiquement sur {res.Data.StorageLocationCode} !"
+                : $"{item.GarmentName} stored automatically on {res.Data.StorageLocationCode}!", Severity.Success);
+            _selectedItem = null;
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task OnSlotClickedAsync(StorageLocationDto loc)
+    {
+        if (loc.IsOccupied || _selectedItem is null || _busy) return;
+        _busy = true;
+        var res = await Api.AssignStorageAsync(_selectedItem.ItemId, new AssignStorageRequest(loc.Id));
+        _busy = false;
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.IsFrench
+                ? $"{_selectedItem.GarmentName} rangé sur {loc.Code} !"
+                : $"{_selectedItem.GarmentName} stored on {loc.Code}!", Severity.Success);
+            _selectedItem = null;
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task ReleaseSlotAsync(StorageLocationDto loc)
+    {
+        _busy = true;
+        var res = await Api.ReleaseStorageLocationAsync(loc.Id);
+        _busy = false;
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.IsFrench ? $"Cintre {loc.Code} libéré." : $"Slot {loc.Code} released.", Severity.Info);
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task CreateAsync()
+    {
+        var res = await Api.CreateStorageLocationAsync(new CreateStorageLocationRequest(_aisle, _rack, _hanger));
+        if (res.IsSuccess)
+        {
+            Snackbar.Add(L.IsFrench ? "Emplacement ajouté." : "Location added.", Severity.Success);
+            _showNew = false;
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private async Task BulkCreateAsync()
+    {
+        var res = await Api.BulkCreateStorageLocationsAsync(new BulkCreateStorageLocationsRequest(_bulkAisle, _bulkRack, _bulkStart, _bulkCount));
+        if (res.IsSuccess && res.Data is not null)
+        {
+            Snackbar.Add(L.IsFrench ? $"{res.Data.Count} emplacement(s) généré(s)." : $"{res.Data.Count} slot(s) created.", Severity.Success);
+            _showBulk = false;
+            await LoadAsync();
+        }
+        else Snackbar.Add(res.Error?.Message ?? L.T("Common.Error"), Severity.Error);
+    }
+
+    private string ResolveImg(string? img)
+        => string.IsNullOrWhiteSpace(img)
+            ? "_content/NyangoPress.UI/garments/shirt.svg"
+            : img.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) ? $"{Api.CurrentBaseUrl}{img}" : img;
+
+    private void HandleLang() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= HandleLang;
+}

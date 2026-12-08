@@ -85,6 +85,8 @@ public sealed class StockService(AppDbContext db, IOperatorContext operatorConte
             var wasBelow = product.IsBelowThreshold;
             var wasOut = product.QuantityOnHand <= 0;
             var movement = product.ApplyMovement(command.Type, delta, userId, reason);
+            var versionProp = db.Entry(product).Property<uint>("Version");
+            versionProp.CurrentValue = versionProp.OriginalValue + 1u;
             db.Set<StockMovement>().Add(movement);
 
             try

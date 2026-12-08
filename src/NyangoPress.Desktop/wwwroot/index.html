@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NyangoPress Desktop</title>
+    <base href="/" />
+    <link rel="icon" type="image/png" href="_content/NyangoPress.UI/favicon.png" />
+    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
+    <link rel="stylesheet" href="_content/NyangoPress.UI/css/app.css" />
+    <link rel="stylesheet" href="_content/NyangoPress.UI/css/nyangopress.css" />
+    <link rel="stylesheet" href="NyangoPress.Desktop.styles.css" />
+    <style>
+        .np-boot-screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at 22% 18%, #0D9488 0%, #14213D 48%, #090F1D 100%);
+            color: #F8FAFC;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            gap: 14px;
+        }
+        .np-boot-spinner {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 3px solid rgba(45, 212, 191, 0.25);
+            border-top-color: #2DD4BF;
+            border-right-color: #F5C156;
+            animation: np-spin .85s linear infinite;
+        }
+        @keyframes np-spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div class="np-boot-screen">
+            <img src="_content/NyangoPress.UI/branding/logo-icon.svg" alt="NyangoPress" style="width:82px;height:82px;border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,.35);" />
+            <div style="font-size:24px;font-weight:800;letter-spacing:.4px;">Nyango<span style="color:#2DD4BF;">Press</span> <span style="color:#F5C156;font-weight:600;font-size:15px;">DESKTOP</span></div>
+            <div style="font-size:13px;opacity:.85;">Atelier Haute Couture &amp; Pressing Connecté...</div>
+            <div class="np-boot-spinner"></div>
+        </div>
+    </div>
+
+    <script src="_framework/blazor.webview.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="_content/NyangoPress.UI/js/nyangopress.js"></script>
+</body>
+
+</html>

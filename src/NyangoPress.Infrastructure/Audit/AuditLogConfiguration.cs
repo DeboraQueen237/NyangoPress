@@ -16,8 +16,8 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(a => a.Action).HasMaxLength(100).IsRequired();
         builder.Property(a => a.EntityName).HasMaxLength(100);
         builder.Property(a => a.EntityId).HasMaxLength(64);
-        builder.Property(a => a.OldValues).HasColumnType("jsonb");
-        builder.Property(a => a.NewValues).HasColumnType("jsonb");
+        builder.Property(a => a.OldValues);
+        builder.Property(a => a.NewValues);
 
         builder.HasIndex(a => a.At);
         builder.HasIndex(a => a.UserId);

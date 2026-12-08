@@ -8,6 +8,12 @@ public class Order : Dev2Entity
 {
     public string TicketNumber { get; set; } = string.Empty;
     public string TrackingCode { get; set; } = string.Empty;
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public string ReceiptNumber { get; set; } = string.Empty;
+    public string DocumentLabel { get; set; } = string.Empty;
+    public string DocumentQrCode { get; set; } = $"NYP-DOC-{Guid.NewGuid():N}"[..24];
+    public string TrackingToken { get; set; } = $"{Guid.NewGuid():N}"[..24];
+    public DateTimeOffset? TrackingExpiresAt { get; set; }
     public Guid CustomerId { get; set; }
     public Customer? Customer { get; set; }
 
@@ -60,6 +66,20 @@ public class Order : Dev2Entity
         else if (Status == OrderStatus.Delivered && PickedUpAt is null)
         {
             PickedUpAt = now;
+            TrackingExpiresAt = now;
         }
+    }
+
+    public bool IsTrackingLinkExpired(DateTimeOffset now)
+    {
+        if (Status is OrderStatus.Delivered or OrderStatus.Cancelled)
+            return true;
+        if (PickedUpAt is not null)
+            return true;
+        if (DeliveryOrder?.Status is DeliveryStatus.Delivered or DeliveryStatus.Cancelled)
+            return true;
+        if (TrackingExpiresAt is { } exp && exp <= now)
+            return true;
+        return false;
     }
 }

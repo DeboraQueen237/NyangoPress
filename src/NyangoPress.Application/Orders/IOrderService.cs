@@ -23,5 +23,9 @@ public interface IOrderService
     Task<Result<ClaimDto>> ResolveClaimAsync(Guid claimId, ResolveClaimRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<StorageLocationDto>> GetStorageLocationsAsync(bool? occupiedOnly = null, string? search = null, CancellationToken ct = default);
     Task<Result<StorageLocationDto>> CreateStorageLocationAsync(CreateStorageLocationRequest request, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<StorageLocationDto>>> BulkCreateStorageLocationsAsync(BulkCreateStorageLocationsRequest request, CancellationToken ct = default);
+    Task<Result<StorageLocationDto>> ReleaseStorageLocationAsync(Guid locationId, CancellationToken ct = default);
+    Task<IReadOnlyList<UnassignedStorageItemDto>> GetUnassignedStorageItemsAsync(string? search = null, CancellationToken ct = default);
     Task<Result<OrderItemDto>> AssignStorageAsync(Guid itemId, AssignStorageRequest request, CancellationToken ct = default);
+    Task<Result<OrderItemDto>> AutoAssignStorageAsync(Guid itemId, CancellationToken ct = default);
 }

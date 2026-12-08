@@ -116,7 +116,7 @@ public sealed class DeliveryService(
         delivery.AssignedAt = DateTimeOffset.UtcNow;
 
         await unitOfWork.SaveChangesAsync(ct);
-        await NotifyDeliveryAsync(delivery, "delivery.assigned", ct);
+        await NotifyDeliveryAsync(delivery, NotificationTemplateKeys.DeliveryScheduled, ct);
 
         return Result.Success(MapDelivery(delivery, null, includeOtpPreview: true));
     }
@@ -138,12 +138,12 @@ public sealed class DeliveryService(
         {
             case DomainDeliveryStatus.EnRoute:
                 delivery.StartedAt ??= now;
-                await NotifyDeliveryAsync(delivery, "delivery.enroute", ct);
+                await NotifyDeliveryAsync(delivery, NotificationTemplateKeys.DeliveryOnTheWay, ct);
                 break;
             case DomainDeliveryStatus.Arrived:
             case DomainDeliveryStatus.NearDestination:
                 delivery.ArrivedAt ??= now;
-                await NotifyDeliveryAsync(delivery, "delivery.near", ct);
+                await NotifyDeliveryAsync(delivery, NotificationTemplateKeys.DeliveryNear, ct);
                 break;
             case DomainDeliveryStatus.Failed:
                 delivery.FailureReason = request.Notes?.Trim() ?? "Client absent";
@@ -208,10 +208,11 @@ public sealed class DeliveryService(
                 });
             }
             delivery.Order.RefreshStatus(now);
+            delivery.Order.TrackingExpiresAt = now;
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        await NotifyDeliveryAsync(delivery, "delivery.delivered", ct);
+        await NotifyDeliveryAsync(delivery, NotificationTemplateKeys.DeliveryDelivered, ct);
         await auditService.LogAsync("DeliveryCompleted", nameof(DeliveryOrder), delivery.Id, null, new { delivery.OrderId, hasOtp, hasPhoto, hasSig }, ct);
         return Result.Success(MapDelivery(delivery, null, includeOtpPreview: false));
     }
@@ -255,7 +256,7 @@ public sealed class DeliveryService(
 
         foreach (var stop in tour.Stops)
         {
-            await NotifyDeliveryAsync(stop, "delivery.assigned", ct);
+            await NotifyDeliveryAsync(stop, NotificationTemplateKeys.DeliveryScheduled, ct);
         }
 
         return Result.Success(MapTour(tour));
@@ -291,7 +292,7 @@ public sealed class DeliveryService(
         {
             stop.Status = DomainDeliveryStatus.EnRoute;
             stop.StartedAt ??= now;
-            await NotifyDeliveryAsync(stop, "delivery.enroute", ct);
+            await NotifyDeliveryAsync(stop, NotificationTemplateKeys.DeliveryOnTheWay, ct);
         }
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -370,7 +371,12 @@ public sealed class DeliveryService(
                     ["CustomerName"] = customer.FullName,
                     ["TicketNumber"] = ticket,
                     ["OtpCode"] = delivery.OtpCode,
-                    ["DriverName"] = delivery.DriverName ?? string.Empty
+                    ["DeliveryCode"] = delivery.OtpCode,
+                    ["DeliveryWindow"] = string.IsNullOrWhiteSpace(delivery.TimeSlot) ? "Aujourd'hui" : delivery.TimeSlot,
+                    ["DriverName"] = delivery.DriverName ?? string.Empty,
+                    ["TrackingUrl"] = !string.IsNullOrEmpty(delivery.Order?.TrackingToken)
+                        ? $"http://localhost:5059/track/{delivery.Order.TrackingToken}"
+                        : string.Empty
                 },
                 correlationId: $"delivery:{delivery.Id}:{delivery.Status}",
                 ct: ct);

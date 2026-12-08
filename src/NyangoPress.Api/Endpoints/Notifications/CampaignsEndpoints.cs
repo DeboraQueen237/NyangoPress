@@ -84,7 +84,12 @@ public static class CampaignsEndpoints
         return Results.Ok(new CampaignSummaryDto(dbPromos, audiences, reminders, history, pendingCount, sentCount, failedCount));
     }
 
-    private static async Task<IResult> SaveRemindersAsync(SaveReminderConfigRequest req, AppDbContext db, IConfiguration config, CancellationToken ct)
+    private static async Task<IResult> SaveRemindersAsync(
+        SaveReminderConfigRequest req,
+        AppDbContext db,
+        IConfiguration config,
+        IServiceProvider sp,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.TemplateText))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["templateText"] = ["Le message du rappel est obligatoire."] });
@@ -105,6 +110,17 @@ public static class CampaignsEndpoints
         var stored = new StoredReminderConfig(enabledMap, req.SendTime, templateText);
         await SaveSettingJsonAsync(db, ReminderConfigKey, stored, ct);
 
+        // Synchroniser dynamiquement l'horaire Hangfire des rappels quotidiens
+        var recurringJobs = sp.GetService<Hangfire.IRecurringJobManager>();
+        var clock = sp.GetService<JobClock>();
+        if (recurringJobs is not null && clock is not null && TimeOnly.TryParse(req.SendTime, out var sendAt))
+        {
+            var cron = $"{sendAt.Minute} {sendAt.Hour} * * *";
+            var opts = new Hangfire.RecurringJobOptions { TimeZone = clock.Zone };
+            Hangfire.RecurringJobManagerExtensions.AddOrUpdate<PickupReminderJob>(
+                recurringJobs, "orders-pickup-reminders", j => j.SendPickupRemindersAsync(CancellationToken.None), cron, opts);
+        }
+
         return Results.Ok(new ReminderConfigDto(rules, req.SendTime, templateText, isEngineActive));
     }
 
@@ -115,11 +131,18 @@ public static class CampaignsEndpoints
         IServiceProvider sp,
         CancellationToken ct)
     {
+        var startedAt = DateTimeOffset.UtcNow;
         var pendingBefore = await db.Set<NotificationMessage>().IgnoreQueryFilters().CountAsync(m => m.Status == NotificationStatus.Pending, ct);
 
         await pickupJob.SendReadyNoticesAsync(ct);
         await pickupJob.SendPickupRemindersAsync(ct);
         await abandonedJob.RunAsync(ct);
+
+        var lowStock = sp.GetService<LowStockJob>();
+        if (lowStock is not null) await lowStock.RunAsync(ct);
+
+        var maint = sp.GetService<EquipmentMaintenanceJob>();
+        if (maint is not null) await maint.RunAsync(ct);
 
         var outbox = sp.GetService<OutboxProcessor>();
         if (outbox is not null)
@@ -127,8 +150,19 @@ public static class CampaignsEndpoints
             await outbox.ProcessPendingAsync(ct);
         }
 
+        var recentKeys = (await db.Set<NotificationMessage>().IgnoreQueryFilters()
+            .Select(m => new { m.TemplateKey, m.CreatedAt })
+            .ToListAsync(ct))
+            .Where(m => m.CreatedAt >= startedAt)
+            .Select(m => m.TemplateKey)
+            .ToList();
+
+        var readyCount = recentKeys.Count(k => k == NotificationTemplateKeys.OrderReady);
+        var reminderCount = recentKeys.Count(k => k == NotificationTemplateKeys.PickupReminder);
+        var abandonedCount = recentKeys.Count(k => k is NotificationTemplateKeys.OrderAbandoned or NotificationTemplateKeys.OrderAbandonedFinal);
+
         var pendingAfter = await db.Set<NotificationMessage>().IgnoreQueryFilters().CountAsync(m => m.Status == NotificationStatus.Pending, ct);
-        return Results.Ok(new OutboxRunResultDto(0, 0, 0, pendingBefore, pendingAfter));
+        return Results.Ok(new OutboxRunResultDto(readyCount, reminderCount, abandonedCount, pendingBefore, pendingAfter));
     }
 
     private static async Task<IResult> SendCampaignAsync(

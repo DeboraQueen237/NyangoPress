@@ -16,6 +16,7 @@ public sealed class GarmentTypeConfiguration : BaseEntityConfiguration<GarmentTy
         builder.Property(x => x.NameEn).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Category).HasMaxLength(80).IsRequired();
         builder.Property(x => x.Icon).HasMaxLength(80).IsRequired();
+        builder.Property(x => x.ImageUrl).HasMaxLength(500).IsRequired();
         builder.HasIndex(x => x.Code).IsUnique();
     }
 }

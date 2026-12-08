@@ -1,43 +1,41 @@
-# Installation sur le PC principal du pressing
+# Déploiement multi-postes sur réseau local (MySQL 8.0 partagé, sans Docker)
 
-Objectif : un PC (le **serveur**) héberge la base et l'application ; tous les autres appareils du pressing s'y connectent par le navigateur. Toutes les données sont ainsi partagées en temps réel.
+Objectif : un **Poste Principal** Windows héberge la base partagée **MySQL 8.0** et le moteur `NyangoPress.Api` ; tous les postes du personnel exécutent **NyangoPress Desktop** (`NyangoPress.Desktop.exe`) et partagent les données, les documents PDF/QR et les notifications en temps réel.
 
-## 1. Le PC serveur
-- Windows 11 ou Linux, 16 Go de RAM recommandés, SSD.
-- **IP fixe** sur le réseau local (réservation DHCP dans le routeur) : ex. `192.168.1.10`.
-- Branché sur **onduleur** ; jamais en veille.
-- Pare-feu : autoriser les ports de l'application (ex. 443) pour le réseau local **seulement** ; ne pas exposer PostgreSQL (5432) hors du serveur.
+## 1. Le Poste Principal (Serveur local du pressing)
+- Windows 10/11, 8 à 16 Go de RAM, SSD.
+- **IP fixe** sur le réseau local (réservation DHCP routeur) : ex. `192.168.1.10`.
+- **MySQL Server 8.0** installé nativement sous Windows (zéro Docker requis).
+  - Si le service Windows `MySQL80` tourne déjà : configurez l'utilisateur `'nyango'@'%'` et la base `nyangopress`.
+  - Si aucun service n'écoute sur `3306`, **NyangoPress Desktop** initialise et démarre automatiquement une instance locale partagée `mysqld.exe` (`%LocalAppData%\NyangoPress\mysql-data`, `--port=3306 --bind-address=0.0.0.0`).
+- Pare-feu Windows : autoriser le port **5059** (`NyangoPress.Api`) sur le réseau privé/local (et **3306** uniquement si un outil d'administration LAN y accède).
 
-## 2. Installation
-1. Installer Docker Desktop (ou Docker Engine sous Linux) et le .NET 10 Runtime/SDK.
-2. Récupérer le projet : `git clone` puis `git checkout main` (version étiquetée).
-3. Créer `docker/.env` avec des **mots de passe forts**.
-4. Démarrer la base : `docker compose -f docker/docker-compose.yml --env-file docker/.env up -d db`
-5. Publier : `dotnet publish src/NyangoPress.Api -c Release -o /opt/nyangopress/api` et `dotnet publish src/NyangoPress.Web -c Release -o /opt/nyangopress/web`
-6. Variables d'environnement du serveur : chaîne de connexion, clé JWT, clés WhatsApp, SMS, SMTP.
-7. Appliquer les migrations : `dotnet ef database update` (ou le bundle de migrations).
-8. Faire démarrer API et Web **automatiquement** : service Windows (`sc create` / NSSM) ou `systemd` sous Linux.
+## 2. Installation via l'installateur Windows (`NyangoPress-Setup-win-x64.exe`)
+1. Générer l'installateur autonome :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File installer\build-setup.ps1
+   ```
+   Produit `dist\NyangoPress-Setup-win-x64.exe` et `dist\NyangoPress-Desktop-win-x64.zip`.
+2. Exécuter `NyangoPress-Setup-win-x64.exe` sur le **Poste Principal** :
+   - Sélectionner **Poste Principal Complet (Desktop + Moteur API + MySQL partagé)**.
+   - Renseigner la chaîne MySQL (`Server=localhost;Port=3306;Database=nyangopress;Uid=nyango;Pwd=...;AllowUserVariables=True;`) et cliquer **Tester MySQL** (crée automatiquement la base `nyangopress` si absente).
+   - Configurer le relais SMTP (e-mail réel) si souhaité.
+   - Cliquer **Installer NyangoPress Desktop** → installe l'application dans `%LocalAppData%\NyangoPress`, crée les raccourcis Bureau & Menu Démarrer et enregistre le désinstallateur Windows (*Applications installées*).
+3. Lancer **NyangoPress Desktop** depuis le Bureau : MySQL local et `NyangoPress.Api` démarrent automatiquement.
 
-## 3. HTTPS en local
-Utiliser **mkcert** : `mkcert -install` puis `mkcert nyangopress.local 192.168.1.10`. Installer le certificat racine sur les appareils du personnel. Déclarer `nyangopress.local` dans le routeur (DNS local) ou dans les fichiers *hosts*.
+## 3. Postes du personnel (Caisse, Atelier, Rangement, Manager)
+1. Exécuter `NyangoPress-Setup-win-x64.exe` sur chaque PC Windows du pressing en mode **Poste Client Réseau Local**.
+2. Saisir l'URL du Poste Principal (ex. `http://192.168.1.10:5059`).
+3. Vérifier la pastille verte **API connectée** dans la barre supérieure et dans **Atelier & Poste (`/atelier`)**.
 
-## 4. Postes du personnel
-Ouvrir `https://nyangopress.local` dans Chrome ou Edge → *Installer l'application* (PWA). Aucun logiciel à installer.
+## 4. Lien de suivi livraison client (`/track/{token}`)
+- Le logiciel Desktop est **exclusivement réservé au personnel**.
+- Pour les commandes avec livraison ou retrait, les notifications (WhatsApp, SMS, E-mail) intègrent un lien unique `/track/{token}` affichant la position GPS du livreur en direct sur carte.
+- Dès que le retrait est validé ou la livraison confirmée par code OTP, le lien **expire automatiquement (`HTTP 410 Gone`)** et aucune donnée client n'est plus exposée.
 
-## 5. Portail de suivi pour les clients (hors réseau local)
-Seules les routes publiques (`/suivi/...`) doivent être joignables depuis internet.
-
-- Solution recommandée : **Cloudflare Tunnel** (gratuit) qui expose un nom de domaine public vers le serveur, sans ouvrir de port sur le routeur.
-- Règles : n'exposer que le préfixe `/suivi` et `/hubs/tracking` ; limitation de débit ; aucune donnée sensible dans ces pages.
-- Les liens envoyés dans les messages (`{{tracking_url}}`) utilisent ce domaine public.
-
-## 6. Sauvegardes
-- Tâche planifiée quotidienne : `pg_dump` compressé, conservé 30 jours.
-- **Copie hors du serveur** (disque externe ou stockage cloud chiffré) : un seul PC qui tombe en panne ne doit pas faire perdre l'entreprise.
-- **Testez la restauration** au moins une fois avant la mise en service.
-
-## 7. Si internet tombe
-L'application continue en local. Les notifications attendent dans la file et partent au retour du réseau. Le suivi public et le suivi GPS du livreur dépendent d'internet.
-
-## 8. Mises à jour
-`git pull` sur `main` → sauvegarde → publication → migrations → redémarrage des services → test de connexion et d'un dépôt.
+## 5. Sauvegarde quotidienne MySQL 8.0
+Planifier une tâche Windows quotidienne :
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" -h 127.0.0.1 -P 3306 -u nyango -pNyangoPress2026! --single-transaction nyangopress > "D:\Backups\nyangopress_$(Get-Date -Format yyyyMMdd).sql"
+```
+En cas de coupure internet, tout le réseau local continue de fonctionner normalement ; les messages WhatsApp/SMS/E-mail restent stockés dans la table MySQL `notification_messages` (Outbox) et repartent automatiquement au retour de la connexion.

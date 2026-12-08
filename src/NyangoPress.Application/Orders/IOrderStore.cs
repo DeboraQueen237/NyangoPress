@@ -18,6 +18,8 @@ public interface IOrderStore
     Task<int> CountActiveWorkshopItemsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<StorageLocation>> GetStorageLocationsAsync(bool? occupiedOnly = null, string? search = null, CancellationToken ct = default);
     Task<StorageLocation?> GetStorageLocationByIdAsync(Guid id, CancellationToken ct = default);
+    Task<StorageLocation?> GetFirstFreeStorageLocationAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<UnassignedStorageItemDto>> GetUnassignedStorageItemsAsync(string? search = null, CancellationToken ct = default);
     Task<bool> StorageLocationCodeExistsAsync(string code, CancellationToken ct = default);
     Task AddStorageLocationAsync(StorageLocation location, CancellationToken ct = default);
     Task AddOrderAsync(Order order, CancellationToken ct = default);

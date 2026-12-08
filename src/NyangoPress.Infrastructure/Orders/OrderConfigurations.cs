@@ -14,6 +14,11 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(x => x.TicketNumber).HasMaxLength(32).IsRequired();
         builder.Property(x => x.TrackingCode).HasMaxLength(16).IsRequired();
+        builder.Property(x => x.InvoiceNumber).HasMaxLength(32).IsRequired();
+        builder.Property(x => x.ReceiptNumber).HasMaxLength(32).IsRequired();
+        builder.Property(x => x.DocumentLabel).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.DocumentQrCode).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.TrackingToken).HasMaxLength(64).IsRequired();
         builder.Property(x => x.DeliveryAddress).HasMaxLength(300);
         builder.Property(x => x.TermsSummary).HasMaxLength(600);
         builder.Property(x => x.PickupSignaturePath).HasMaxLength(300);
@@ -33,6 +38,8 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Ignore(x => x.BalanceFcfa);
 
         builder.HasIndex(x => x.TicketNumber).IsUnique();
+        builder.HasIndex(x => x.DocumentQrCode).IsUnique();
+        builder.HasIndex(x => x.TrackingToken).IsUnique();
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => x.CustomerId);
         builder.HasQueryFilter(x => !x.IsDeleted);
