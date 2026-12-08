@@ -1,0 +1,126 @@
+<UserControl x:Class="NyangoPress.Desktop.Views.OrdersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.45*" />
+            <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Liste des commandes -->
+        <Border Grid.Column="0" Style="{StaticResource LuxuryCard}" Margin="0,0,14,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                    <TextBox x:Name="SearchBox" Width="260" Margin="0,0,8,0" ToolTip="Rechercher ticket, client, téléphone..." KeyDown="OnSearchKeyDown" />
+                    <ComboBox x:Name="StatusFilterCombo" Width="165" Margin="0,0,8,0" SelectionChanged="OnFilterChanged">
+                        <ComboBoxItem Content="Tous les statuts" Tag="" IsSelected="True" />
+                        <ComboBoxItem Content="Reçue" Tag="Received" />
+                        <ComboBoxItem Content="En traitement" Tag="InProgress" />
+                        <ComboBoxItem Content="Partiellement prête" Tag="PartiallyReady" />
+                        <ComboBoxItem Content="Prête" Tag="Ready" />
+                        <ComboBoxItem Content="Livrée / Retirée" Tag="Delivered" />
+                        <ComboBoxItem Content="Annulée" Tag="Cancelled" />
+                    </ComboBox>
+                    <Button Content="Rechercher" Style="{StaticResource PrimaryButton}" Click="OnSearchClick" />
+                </StackPanel>
+
+                <DataGrid x:Name="OrdersGrid" SelectionChanged="OnOrderSelected">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Ticket" Binding="{Binding TicketNumber}" Width="140" />
+                        <DataGridTextColumn Header="Client" Binding="{Binding CustomerName}" Width="*" />
+                        <DataGridTextColumn Header="Statut" Binding="{Binding StatusLabel}" Width="115" />
+                        <DataGridTextColumn Header="Pièces" Binding="{Binding PiecesLabel}" Width="65" />
+                        <DataGridTextColumn Header="Total" Binding="{Binding TotalLabel}" Width="105" />
+                        <DataGridTextColumn Header="Reste" Binding="{Binding BalanceLabel}" Width="100" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+
+        <!-- Panneau détail + QR unique + 3 PDF + Retrait / Paiement -->
+        <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="EmptySelectionHint" Text="Sélectionnez une commande dans la liste pour afficher sa facture, son QR code unique et les actions de retrait."
+                               Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,24,0,0" />
+
+                    <StackPanel x:Name="DetailPanel" Visibility="Collapsed">
+                        <!-- En-tête + QR Code -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel>
+                                <TextBlock x:Name="DetailTicketText" Text="NP-..." FontSize="19" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" />
+                                <TextBlock x:Name="DetailCustomerText" Text="" FontSize="13.5" FontWeight="SemiBold" Margin="0,3,0,2" />
+                                <TextBlock x:Name="DetailCodesText" Text="" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                <Border x:Name="TrackingBadge" Background="{DynamicResource BrandTealTintBrush}" CornerRadius="8" Padding="8,4" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                    <TextBlock x:Name="TrackingBadgeText" Text="Lien de suivi actif" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrandTealBrush}" />
+                                </Border>
+                            </StackPanel>
+
+                            <Border Grid.Column="1" Background="#FFFFFF" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="6" Margin="10,0,0,0">
+                                <Image x:Name="DetailQrImage" Width="96" Height="96" Stretch="Uniform" />
+                            </Border>
+                        </Grid>
+
+                        <TextBlock x:Name="DetailLabelText" Text="" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                        <!-- Boutons PDF professionnels -->
+                        <TextBlock Text="DOCUMENTS OFFICIELS PDF (QR UNIQUE)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6" />
+                        <WrapPanel Margin="0,0,0,14">
+                            <Button x:Name="BtnInvoicePdf" Content="📄 Facture A4" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" Click="OnInvoicePdfClick" />
+                            <Button x:Name="BtnTicketPdf" Content="🧾 Ticket 80 mm" Style="{StaticResource TealButton}" Margin="0,0,8,6" Click="OnTicketPdfClick" />
+                            <Button x:Name="BtnTagsPdf" Content="🏷️ Étiquettes QR" Style="{StaticResource GoldButton}" Margin="0,0,0,6" Click="OnTagsPdfClick" />
+                        </WrapPanel>
+
+                        <!-- Pièces de la commande -->
+                        <TextBlock Text="PIÈCES &amp; EMPLACEMENTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6" />
+                        <DataGrid x:Name="DetailItemsGrid" MaxHeight="200" Margin="0,0,0,12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Article" Binding="{Binding GarmentName}" Width="*" />
+                                <DataGridTextColumn Header="Prestation" Binding="{Binding ServiceName}" Width="100" />
+                                <DataGridTextColumn Header="Statut" Binding="{Binding StatusLabel}" Width="90" />
+                                <DataGridTextColumn Header="Cintre" Binding="{Binding RackLabel}" Width="75" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Totaux & Règlement / Retrait -->
+                        <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Text="Total commande" />
+                                    <TextBlock x:Name="DetailTotalText" HorizontalAlignment="Right" FontWeight="Bold" />
+                                </Grid>
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Text="Déjà payé" Foreground="{DynamicResource BrandTealBrush}" />
+                                    <TextBlock x:Name="DetailPaidText" HorizontalAlignment="Right" Foreground="{DynamicResource BrandTealBrush}" FontWeight="SemiBold" />
+                                </Grid>
+                                <Grid>
+                                    <TextBlock Text="Reste à payer" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" />
+                                    <TextBlock x:Name="DetailBalanceText" HorizontalAlignment="Right" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel x:Name="PickupActionPanel" Margin="0,0,0,10">
+                            <TextBlock Text="Encaissement au retrait (FCFA)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="PickupPaymentBox" Margin="0,0,8,0" />
+                                <Button x:Name="PickupBtn" Grid.Column="1" Content="✓ Valider Retrait" Style="{StaticResource TealButton}" Click="OnPickupClick" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Button x:Name="CancelOrderBtn" Content="Annuler la commande" Style="{StaticResource DangerButton}" Click="OnCancelOrderClick" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

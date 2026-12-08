@@ -1,0 +1,165 @@
+<UserControl x:Class="NyangoPress.Desktop.Views.CatalogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <TabControl>
+        <!-- ONGLET 1 : VÊTEMENTS VISUELS (GALERIE + AJOUT / PHOTO) -->
+        <TabItem Header="👔  Catalogue des vêtements">
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.45*" />
+                    <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Galerie cartes visuelles -->
+                <Border Grid.Column="0" Style="{StaticResource LuxuryCard}" Margin="0,0,14,0">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <TextBlock Text="Vêtements enregistrés (cliquez pour modifier)" FontSize="15.5" FontWeight="Bold" />
+                            <Button Content="+ Nouvel habit" Style="{StaticResource TealButton}" HorizontalAlignment="Right" Padding="12,6" Click="OnNewGarmentClick" />
+                        </Grid>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="GarmentsGallery">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Click="OnSelectGarmentClick" Tag="{Binding}" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,10,10">
+                                            <Border Width="160" Height="174" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2" CornerRadius="13" Padding="10">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <Border Width="82" Height="82" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}" Padding="8" Margin="0,0,0,8">
+                                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" TextAlignment="Center" TextTrimming="CharacterEllipsis" Width="138" />
+                                                    <TextBlock Text="{Binding Code}" FontSize="10.5" Foreground="{DynamicResource BrandTealBrush}" FontWeight="SemiBold" TextAlignment="Center" />
+                                                    <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- Formulaire ajout / édition avec sélecteur de visuel + import photo PC -->
+                <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="GarmentFormTitle" Text="Ajouter un nouveau vêtement" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,0,0,10" />
+
+                            <!-- Aperçu visuel grand format -->
+                            <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="86" Height="86" CornerRadius="12" Background="#FFFFFF" Padding="6" Margin="0,0,12,0">
+                                        <Image x:Name="GarmentPreviewImg" Stretch="Uniform" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Visuel du vêtement" FontWeight="Bold" FontSize="13" Margin="0,0,0,4" />
+                                        <TextBlock Text="Choisissez une illustration pressing ou importez votre propre photo (PNG/JPG)." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                        <Button Content="📷 Importer une photo du PC..." Style="{StaticResource GoldButton}" Padding="10,6" Click="OnImportPhotoClick" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="Style illustré prédéfini" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ComboBox x:Name="StylePresetCombo" DisplayMemberPath="Label" SelectionChanged="OnStylePresetChanged" Margin="0,0,0,10" />
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.8*" />
+                                    <ColumnDefinition Width="1.2*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Code unique *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="GarmentCodeBox" ToolTip="Ex: BOU_BROD, GANDOURA" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="Catégorie" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="GarmentCategoryCombo" IsEditable="True">
+                                        <ComboBoxItem Content="Hauts" IsSelected="True" />
+                                        <ComboBoxItem Content="Bas" />
+                                        <ComboBoxItem Content="Tenues &amp; Costumes" />
+                                        <ComboBoxItem Content="Tenues Traditionnelles" />
+                                        <ComboBoxItem Content="Manteaux &amp; Cuirs" />
+                                        <ComboBoxItem Content="Linge de Maison" />
+                                        <ComboBoxItem Content="Accessoires" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Nom du vêtement (FR) *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="GarmentNameBox" Margin="0,0,0,8" />
+
+                            <TextBlock Text="Nom anglais (optionnel)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="GarmentNameEnBox" Margin="0,0,0,8" />
+
+                            <TextBlock Text="Tarif de base Lavage &amp; Repassage (FCFA)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="GarmentBasePriceBox" Text="2000" Margin="0,0,0,6" />
+                            <TextBlock Text="Crée automatiquement tous les tarifs (Nettoyage à sec, Repassage, Détachage...) pour ce vêtement !" FontSize="11" Foreground="{DynamicResource BrandTealBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                            <CheckBox x:Name="GarmentActiveCheck" Content="Vêtement actif en Caisse &amp; Dépôt" IsChecked="True" Margin="0,0,0,12" />
+
+                            <Button x:Name="SaveGarmentBtn" Content="✓ Enregistrer le vêtement &amp; ses tarifs" Style="{StaticResource TealButton}" Height="40" Click="OnSaveGarmentClick" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <!-- ONGLET 2 : GRILLE TARIFAIRE -->
+        <TabItem Header="💰  Grille tarifaire (FCFA)">
+            <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                        <ComboBox x:Name="PriceGarmentCombo" DisplayMemberPath="Name" Width="210" Margin="0,0,8,0" />
+                        <ComboBox x:Name="PriceServiceCombo" DisplayMemberPath="Name" Width="210" Margin="0,0,8,0" />
+                        <TextBox x:Name="PriceAmountBox" Width="130" Text="2500" Margin="0,0,8,0" ToolTip="Tarif en FCFA" />
+                        <Button x:Name="SavePriceBtn" Content="✓ Définir le tarif FCFA" Style="{StaticResource TealButton}" Click="OnSavePriceClick" />
+                    </StackPanel>
+
+                    <DataGrid x:Name="PricesGrid" SelectionChanged="OnPriceSelected">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Code Habit" Binding="{Binding GarmentCode}" Width="110" />
+                            <DataGridTextColumn Header="Vêtement" Binding="{Binding GarmentName}" Width="*" />
+                            <DataGridTextColumn Header="Prestation" Binding="{Binding ServiceName}" Width="180" />
+                            <DataGridTextColumn Header="Tarif FCFA" Binding="{Binding BasePrice, StringFormat={}{0:N0} FCFA}" Width="140" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </TabItem>
+
+        <!-- ONGLET 3 : PROMOTIONS -->
+        <TabItem Header="🎁  Codes promotionnels">
+            <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBox x:Name="PromoCodeInput" Width="140" Margin="0,0,8,0" ToolTip="Code (ex: VIP15)" />
+                        <TextBox x:Name="PromoNameInput" Width="230" Margin="0,0,8,0" ToolTip="Libellé de l'offre" />
+                        <TextBox x:Name="PromoPercentInput" Width="90" Text="10" Margin="0,0,8,0" ToolTip="% remise" />
+                        <Button x:Name="SavePromoBtn" Content="+ Créer / Mettre à jour" Style="{StaticResource TealButton}" Click="OnSavePromoClick" />
+                    </StackPanel>
+
+                    <DataGrid x:Name="PromosGrid">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="130" />
+                            <DataGridTextColumn Header="Libellé" Binding="{Binding Name}" Width="*" />
+                            <DataGridTextColumn Header="Remise %" Binding="{Binding DiscountPercent}" Width="100" />
+                            <DataGridTextColumn Header="Remise fixe" Binding="{Binding DiscountAmount, StringFormat={}{0:N0} F}" Width="110" />
+                            <DataGridTextColumn Header="Actif" Binding="{Binding IsActive}" Width="80" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </TabItem>
+    </TabControl>
+</UserControl>

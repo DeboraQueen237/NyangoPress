@@ -6,27 +6,57 @@ namespace NyangoPress.Desktop;
 
 public partial class App : System.Windows.Application
 {
+    public static DesktopAppHost? AppHost { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
-        // Garantit que les chemins relatifs (wwwroot\index.html, Api\, Assets\) fonctionnent
-        // quel que soit le répertoire de travail (raccourci Bureau, terminal, Menu Démarrer).
         Environment.CurrentDirectory = AppContext.BaseDirectory;
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
-        DesktopDiagnostics.LogInfo("Startup", $"Démarrage NyangoPress Desktop depuis {AppContext.BaseDirectory}");
+        var settings = DesktopSettingsStore.Load();
+        ThemeManager.ApplyTheme(settings.DarkTheme);
+
+        AppHost = DesktopAppHost.Build(settings);
+        DesktopDiagnostics.LogInfo("Startup", $"NyangoPress Pur Desktop démarré (MySQL direct) depuis {AppContext.BaseDirectory}");
+
         base.OnStartup(e);
+    }
+
+    public static async Task<(bool Ok, string StatusMessage)> RebuildHostAsync(DesktopSettings newSettings)
+    {
+        DesktopSettingsStore.Save(newSettings);
+        ThemeManager.ApplyTheme(newSettings.DarkTheme);
+
+        if (AppHost is not null)
+        {
+            await AppHost.DisposeAsync();
+        }
+
+        AppHost = DesktopAppHost.Build(newSettings);
+        return await AppHost.InitializeAndStartAsync();
+    }
+
+    protected override async void OnExit(ExitEventArgs e)
+    {
+        if (AppHost is not null)
+        {
+            await AppHost.DisposeAsync();
+            AppHost = null;
+        }
+
+        base.OnExit(e);
     }
 
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         DesktopDiagnostics.LogError("UI Dispatcher", e.Exception);
         System.Windows.MessageBox.Show(
-            $"Une erreur inattendue est survenue au démarrage ou dans l'interface NyangoPress Desktop :\n\n" +
+            $"Une erreur inattendue est survenue dans NyangoPress Desktop :\n\n" +
             $"{e.Exception.GetType().Name} : {e.Exception.Message}\n\n" +
-            $"Consultez le journal détaillé : {DesktopDiagnostics.LogFilePath}",
+            $"Journal : {DesktopDiagnostics.LogFilePath}",
             "NyangoPress Desktop — Erreur",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
