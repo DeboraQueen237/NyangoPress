@@ -66,7 +66,12 @@ public sealed class ApiProcessSupervisor : IDisposable
             using var resp = await _probe.GetAsync(url, ct);
             return resp.IsSuccessStatusCode;
         }
-        catch
+        catch (HttpRequestException ex)
+        {
+            DesktopDiagnostics.LogInfo("ApiHealthProbe", $"API pas encore joignable ({baseUrl}) : {ex.Message}");
+            return false;
+        }
+        catch (TaskCanceledException)
         {
             return false;
         }
@@ -155,7 +160,11 @@ public sealed class ApiProcessSupervisor : IDisposable
             await tcp.ConnectAsync(host, port, linked.Token);
             return tcp.Connected;
         }
-        catch
+        catch (SocketException)
+        {
+            return false;
+        }
+        catch (OperationCanceledException)
         {
             return false;
         }
@@ -214,8 +223,14 @@ public sealed class ApiProcessSupervisor : IDisposable
             _startedApiProcess = Process.Start(psi);
             return _startedApiProcess is not null;
         }
-        catch
+        catch (System.ComponentModel.Win32Exception ex)
         {
+            DesktopDiagnostics.LogError("LaunchApiProcess", ex);
+            return false;
+        }
+        catch (InvalidOperationException ex)
+        {
+            DesktopDiagnostics.LogError("LaunchApiProcess", ex);
             return false;
         }
     }
@@ -245,7 +260,14 @@ public sealed class ApiProcessSupervisor : IDisposable
                 _startedApiProcess.Dispose();
             }
         }
-        catch { }
+        catch (InvalidOperationException ex)
+        {
+            DesktopDiagnostics.LogError("DisposeApiProcess", ex);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            DesktopDiagnostics.LogError("DisposeApiProcess", ex);
+        }
         try
         {
             if (_startedMysqlProcess is { HasExited: false })
@@ -254,7 +276,14 @@ public sealed class ApiProcessSupervisor : IDisposable
                 _startedMysqlProcess.Dispose();
             }
         }
-        catch { }
+        catch (InvalidOperationException ex)
+        {
+            DesktopDiagnostics.LogError("DisposeMySqlProcess", ex);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            DesktopDiagnostics.LogError("DisposeMySqlProcess", ex);
+        }
         _probe.Dispose();
     }
 }

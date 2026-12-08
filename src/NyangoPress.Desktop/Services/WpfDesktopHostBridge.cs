@@ -8,7 +8,7 @@ using WinForms = System.Windows.Forms;
 
 namespace NyangoPress.Desktop.Services;
 
-public sealed class WpfDesktopHostBridge : IDesktopHostBridge
+public sealed class WpfDesktopHostBridge : IDesktopHostBridge, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -61,8 +61,14 @@ public sealed class WpfDesktopHostBridge : IDesktopHostBridge
             using var resp = await _healthHttp.GetAsync(url, ct);
             return resp.IsSuccessStatusCode;
         }
-        catch
+        catch (HttpRequestException ex)
         {
+            DesktopDiagnostics.LogError("TestApiConnection", ex);
+            return false;
+        }
+        catch (TaskCanceledException ex)
+        {
+            DesktopDiagnostics.LogError("TestApiConnection", ex);
             return false;
         }
     }
@@ -95,7 +101,14 @@ public sealed class WpfDesktopHostBridge : IDesktopHostBridge
                 {
                     Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
                 }
-                catch { }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    DesktopDiagnostics.LogError("OpenSavedFile", ex);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    DesktopDiagnostics.LogError("OpenSavedFile", ex);
+                }
             }
             return true;
         }).Task;
@@ -150,7 +163,16 @@ public sealed class WpfDesktopHostBridge : IDesktopHostBridge
                 if (loaded is not null) return loaded;
             }
         }
-        catch { }
+        catch (IOException ex)
+        {
+            DesktopDiagnostics.LogError("LoadConfigSync", ex);
+        }
+        catch (JsonException ex)
+        {
+            DesktopDiagnostics.LogError("LoadConfigSync", ex);
+        }
         return new StationConfigModel();
     }
+
+    public void Dispose() => _healthHttp.Dispose();
 }

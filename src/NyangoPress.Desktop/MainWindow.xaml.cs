@@ -43,21 +43,30 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        var cfg = _hostBridge.CurrentConfig;
-        SplashStatusText.Text = $"Connexion à {cfg.ApiBaseUrl}...";
-
-        var ok = await _supervisor.EnsureApiRunningAsync(cfg.ApiBaseUrl, cfg.AutoStartLocalApi);
-        UpdateStatusUi(ok, _supervisor.LastStatusMessage);
-
-        SplashOverlay.Visibility = Visibility.Collapsed;
-
-        if (ok)
+        try
         {
-            _hostBridge.ShowDesktopToast("Prêt", $"{cfg.StationName} connecté ({cfg.ApiBaseUrl}).");
+            var cfg = _hostBridge.CurrentConfig;
+            SplashStatusText.Text = $"Connexion à {cfg.ApiBaseUrl}...";
+
+            var ok = await _supervisor.EnsureApiRunningAsync(cfg.ApiBaseUrl, cfg.AutoStartLocalApi);
+            UpdateStatusUi(ok, _supervisor.LastStatusMessage);
+
+            SplashOverlay.Visibility = Visibility.Collapsed;
+
+            if (ok)
+            {
+                _hostBridge.ShowDesktopToast("Prêt", $"{cfg.StationName} connecté ({cfg.ApiBaseUrl}).");
+            }
+            else
+            {
+                _hostBridge.ShowDesktopToast("Mode hors ligne", _supervisor.LastStatusMessage, "warning");
+            }
         }
-        else
+        catch (Exception ex)
         {
-            _hostBridge.ShowDesktopToast("Mode hors ligne", _supervisor.LastStatusMessage, "warning");
+            DesktopDiagnostics.LogError("MainWindow_Loaded", ex);
+            SplashOverlay.Visibility = Visibility.Collapsed;
+            UpdateStatusUi(false, $"Erreur d'initialisation : {ex.Message}");
         }
     }
 
@@ -65,9 +74,16 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(async () =>
         {
-            var cfg = _hostBridge.CurrentConfig;
-            var ok = await _supervisor.IsHealthyAsync(cfg.ApiBaseUrl);
-            UpdateStatusUi(ok, ok ? $"Serveur API connecté ({cfg.ApiBaseUrl})" : $"Serveur inaccessible ({cfg.ApiBaseUrl})");
+            try
+            {
+                var cfg = _hostBridge.CurrentConfig;
+                var ok = await _supervisor.IsHealthyAsync(cfg.ApiBaseUrl);
+                UpdateStatusUi(ok, ok ? $"Serveur API connecté ({cfg.ApiBaseUrl})" : $"Serveur inaccessible ({cfg.ApiBaseUrl})");
+            }
+            catch (Exception ex)
+            {
+                DesktopDiagnostics.LogError("HandleConfigChanged", ex);
+            }
         });
     }
 
@@ -90,7 +106,14 @@ public partial class MainWindow : Window
                 icon = new Icon(streamInfo.Stream);
             }
         }
-        catch { }
+        catch (IOException ex)
+        {
+            DesktopDiagnostics.LogError("CreateTrayIcon", ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            DesktopDiagnostics.LogError("CreateTrayIcon", ex);
+        }
 
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Ouvrir NyangoPress Desktop", null, (_, _) => RestoreWindow());
@@ -144,6 +167,7 @@ public partial class MainWindow : Window
         _hostBridge.OnConfigChanged -= HandleConfigChanged;
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
+        _hostBridge.Dispose();
         _supervisor.Dispose();
         _serviceProvider.Dispose();
         System.Windows.Application.Current.Shutdown();

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -105,7 +106,14 @@ public static class InstallerEngine
                     File.Copy(currentExe, uninstallExe, overwrite: true);
                 }
             }
-            catch { }
+            catch (IOException ex)
+            {
+                Trace.WriteLine($"Copie désinstallateur ignorée : {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Trace.WriteLine($"Copie désinstallateur refusée : {ex.Message}");
+            }
         }
 
         var desktopExe = Path.Combine(desktopDir, "NyangoPress.Desktop.exe");
@@ -250,6 +258,8 @@ public static class InstallerEngine
     {
         var candidates = new[]
         {
+            Path.Combine(binRoot, "Release", "net10.0-windows10.0.19041.0"),
+            Path.Combine(binRoot, "Debug", "net10.0-windows10.0.19041.0"),
             Path.Combine(binRoot, "Release", "net10.0-windows"),
             Path.Combine(binRoot, "Debug", "net10.0-windows"),
             Path.Combine(binRoot, "Release", "net10.0"),
@@ -282,9 +292,11 @@ public static class InstallerEngine
 
         if (opts.IncludeLocalServer && Directory.Exists(apiDir))
         {
+            var generatedJwtKey = RandomNumberGenerator.GetHexString(64);
             var apiConfig = JsonSerializer.Serialize(new
             {
                 ConnectionStrings = new { Default = opts.MySqlConnectionString },
+                Jwt = new { Key = generatedJwtKey },
                 Database = new { AutoMigrate = true },
                 Smtp = new
                 {
@@ -303,6 +315,7 @@ public static class InstallerEngine
             }, new JsonSerializerOptions { WriteIndented = true });
 
             await File.WriteAllTextAsync(Path.Combine(apiDir, "appsettings.Production.json"), apiConfig, Encoding.UTF8, ct);
+            await File.WriteAllTextAsync(Path.Combine(apiDir, "appsettings.Development.json"), apiConfig, Encoding.UTF8, ct);
         }
     }
 
@@ -352,7 +365,18 @@ public static class InstallerEngine
         {
             foreach (var p in Process.GetProcessesByName(n))
             {
-                try { p.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    p.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    Trace.WriteLine($"Processus {n} déjà terminé : {ex.Message}");
+                }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    Trace.WriteLine($"Impossible d'arrêter {n} : {ex.Message}");
+                }
             }
         }
     }
