@@ -20,4 +20,9 @@ public abstract class BaseEntity : IAuditable, IBranchScoped
 
     /// <summary>Suppression logique : la ligne reste en base mais n'apparaît plus dans les requêtes.</summary>
     public bool IsDeleted { get; set; }
+
+    /// <summary>Description polymorphe de l'entité (redéfinissable par les classes dérivées).</summary>
+    public virtual string Describe() => $"{GetType().Name} #{Id:N}";
+
+    public override string ToString() => Describe();
 }

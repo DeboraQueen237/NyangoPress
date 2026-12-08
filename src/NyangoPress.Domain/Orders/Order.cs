@@ -34,7 +34,9 @@ public class Order : Dev2Entity
     public decimal TotalFcfa { get; set; }
     public decimal PaidFcfa { get; set; }
 
-    public decimal BalanceFcfa => Math.Max(0m, TotalFcfa + StorageFeeFcfa - PaidFcfa);
+    public decimal TotalDueFcfa => TotalFcfa + StorageFeeFcfa;
+    public decimal BalanceFcfa => Math.Max(0m, TotalDueFcfa - PaidFcfa);
+    public bool IsFullyPaid => BalanceFcfa <= 0m;
 
     public DateTimeOffset PromisedAt { get; set; }
     public DateTimeOffset EstimatedReadyAt { get; set; }
@@ -82,4 +84,13 @@ public class Order : Dev2Entity
             return true;
         return false;
     }
+
+    public void RecordPayment(decimal amountFcfa)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amountFcfa);
+        PaidFcfa += amountFcfa;
+    }
+
+    public override string Describe()
+        => $"{TicketNumber} · {InvoiceNumber} · {Status} ({TotalDueFcfa:N0} FCFA)";
 }
