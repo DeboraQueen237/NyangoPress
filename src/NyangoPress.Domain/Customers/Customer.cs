@@ -7,7 +7,11 @@ public class Customer : Dev2Entity
 {
     public string CustomerCode { get; set; } = string.Empty;
     public CustomerType CustomerType { get; set; } = CustomerType.Individual;
-    public string FullName { get; set; } = string.Empty;
+    public string FullName
+    {
+        get;
+        set => field = value?.Trim() ?? string.Empty;
+    } = string.Empty;
     public string NormalizedName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public string NormalizedPhone { get; set; } = string.Empty;
@@ -22,6 +26,15 @@ public class Customer : Dev2Entity
     public ContactPreference ContactPreference { get; set; } = new();
     public CompanyContract? CompanyContract { get; set; }
     public ICollection<Order> Orders { get; set; } = new List<Order>();
+
+    public void AddLoyaltyPoints(int points)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(points);
+        LoyaltyPoints += points;
+    }
+
+    public override string Describe()
+        => $"{FullName} [{CustomerCode}] · {Phone}";
 
     public static string NormalizeText(string? value)
         => string.IsNullOrWhiteSpace(value)
