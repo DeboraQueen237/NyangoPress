@@ -2,15 +2,15 @@
   <img src="assets/branding/logo-full.png" alt="NyangoPress" width="480">
 </p>
 
-<p align="center"><b>La plateforme de gestion de pressing connectée</b><br>
-Traçabilité par QR code · Notifications WhatsApp / SMS / e-mail · Livraison suivie en direct · Fidélité · Stocks · Tableaux de bord</p>
+<p align="center"><b>Suite logicielle Desktop de gestion de pressing haute couture</b><br>
+100 % Desktop Windows · Base partagée locale MySQL 8.0 (sans Docker) · Documents PDF/QR uniques · Rangement sur cintres illustré · Notifications automatiques &amp; suivi livraison expirant en direct</p>
 
 <p align="center">
-  <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512BD4">
-  <img alt="C#" src="https://img.shields.io/badge/C%23-14-239120">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-336791">
-  <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%7C%20EN-19B5C6">
-  <img alt="Statut" src="https://img.shields.io/badge/statut-en%20développement-F4B942">
+  <img alt=".NET" src="https://img.shields.io/badge/.NET-10-14213D">
+  <img alt="C#" src="https://img.shields.io/badge/C%23-14-0D9488">
+  <img alt="MySQL" src="https://img.shields.io/badge/MySQL-8.0%20Partag%C3%A9e-0D9488">
+  <img alt="Desktop" src="https://img.shields.io/badge/Windows-Desktop%20WPF-D99B26">
+  <img alt="Langues" src="https://img.shields.io/badge/langues-FR%20%7C%20EN-14213D">
 </p>
 
 ---
@@ -56,88 +56,93 @@ La liste complète et priorisée (P0, P1, P2) est dans le [cahier des charges](N
 
 ## 3. Pile technique
 
-C# 14 · .NET 10 · ASP.NET Core · Blazor + MudBlazor · EF Core + PostgreSQL 17 · SignalR · Hangfire · QuestPDF · ClosedXML · QRCoder · Serilog · FluentValidation · xUnit · GitHub Actions · Docker Compose
+C# 14 · .NET 10 · WPF + BlazorWebView (`NyangoPress.Desktop`) · MudBlazor 9 · ASP.NET Core Minimal API · EF Core 10 + **MySQL 8.0 partagée en local (sans Docker)** · SignalR · Hangfire + Outbox MySQL · QuestPDF · ClosedXML · QRCoder · MailKit · Serilog · FluentValidation · xUnit · GitHub Actions
 
 ## 4. Architecture
 
-Monolithe modulaire en couches : `Domain` → `Application` → `Infrastructure` → `Api` / `Web`.
-Les diagrammes (déploiement, cas d'utilisation, entité-relation, états, séquence) sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Application **exclusivement réservée au pressing et à son personnel** (zéro interface web personnel, zéro portail client dans le logiciel Desktop). Les clients reçoivent des **notifications automatiques** (WhatsApp, SMS, e-mail) contenant un **lien de suivi en direct sur carte (`/track/{token}`)** qui **expire automatiquement (`410 Gone`)** dès que la commande est livrée/retirée et validée.
+
+Monolithe modulaire en couches : `Domain` → `Application` → `Infrastructure` → `Api` + `UI` → `Desktop` / `Setup`.
+Les diagrammes sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```mermaid
 flowchart LR
-  subgraph LAN["Réseau local du pressing"]
-    PC["PC principal<br/>API + Web + PostgreSQL"]
-    C1["Caisse"] --> PC
-    C2["Production"] --> PC
-    C3["Tablette / téléphone"] --> PC
+  subgraph LAN["Réseau local du pressing (sans Docker)"]
+    PC["Poste Principal<br/>NyangoPress Desktop + API + MySQL 8.0 partagée"]
+    C1["Poste Caisse (Desktop)"] --> PC
+    C2["Poste Atelier & Rangement (Desktop)"] --> PC
+    C3["Poste Manager (Desktop)"] --> PC
   end
-  PC -->|WhatsApp, SMS, e-mail| CL["Clients"]
-  CL -->|Suivi en ligne via tunnel sécurisé| PC
+  PC -->|WhatsApp, SMS, E-mail + lien expirant| CL["Clients"]
+  CL -->|Carte livraison en direct /track/{token} (expire à validation)| PC
 ```
 
-## 5. Démarrage rapide
+## 5. Démarrage rapide (sans Docker)
 
-**Prérequis :** .NET 10 SDK, Git, Docker Desktop, un éditeur (Visual Studio, Rider ou VS Code + C# Dev Kit).
-Le guide pas à pas complet est dans [docs/GUIDE_DEMARRAGE.md](docs/GUIDE_DEMARRAGE.md).
+**Prérequis :** Windows 10/11, .NET 10 SDK, MySQL Server 8.0 installé en local (service Windows ou instance locale lancée automatiquement par `NyangoPress.Desktop`).
+Le guide complet pas à pas est dans [docs/GUIDE_UTILISATION_ET_TESTS.md](docs/GUIDE_UTILISATION_ET_TESTS.md).
 
-```bash
-git clone https://github.com/<organisation>/NyangoPress.git
+```powershell
+git clone https://github.com/DeboraQueen237/NyangoPress.git
 cd NyangoPress
-cp docker/.env.example docker/.env          # puis éditer les mots de passe
-docker compose -f docker/docker-compose.yml --env-file docker/.env up -d
 
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=nyangopress;Username=nyango;Password=<votre mot de passe>" --project src/NyangoPress.Api
+# 1. Configurer la chaîne MySQL locale partagée (une fois)
+dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Port=3306;Database=nyangopress;Uid=nyango;Pwd=NyangoPress2026!;AllowUserVariables=True;" --project src/NyangoPress.Api
+
+# 2. Appliquer la migration initiale MySQL
 dotnet ef database update --project src/NyangoPress.Infrastructure --startup-project src/NyangoPress.Api
-dotnet run --project src/NyangoPress.Api
-dotnet run --project src/NyangoPress.Web
+
+# 3. Lancer l'application Desktop (démarre automatiquement MySQL local & NyangoPress.Api)
+dotnet run --project src/NyangoPress.Desktop
 ```
 
-Services de développement : pgAdmin http://localhost:5050 · Mailpit (e-mails de test) http://localhost:8025.
-Les ports de l'API et du Web sont affichés au démarrage (voir `launchSettings.json`).
+Pour générer l'installateur graphique Windows autonome (`dist/NyangoPress-Setup-win-x64.exe`) :
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build-setup.ps1
+```
+
+L'application **NyangoPress Desktop** (`NyangoPress.Desktop.exe`) supervise automatiquement le serveur MySQL 8.0 partagé local (`0.0.0.0:3306`, dossier `%LocalAppData%\NyangoPress\mysql-data` si le port 3306 est libre) ainsi que le moteur `NyangoPress.Api` (`http://localhost:5059`).
 
 ## 6. Structure du dépôt
 
 ```
 NyangoPress/
 ├─ src/
-│  ├─ NyangoPress.Domain          Entités et règles métier
+│  ├─ NyangoPress.Domain          Entités et règles métier (codes/QR uniques, liens expirants, vêtements)
 │  ├─ NyangoPress.Application     Cas d'usage, interfaces, validateurs
-│  ├─ NyangoPress.Infrastructure  EF Core, notifications, PDF, Excel, Identity
-│  ├─ NyangoPress.Shared          Contrats partagés API et Web
-│  ├─ NyangoPress.Api             Endpoints, SignalR, Hangfire
-│  └─ NyangoPress.Web             Interface Blazor (MudBlazor)
-├─ tests/                         Tests unitaires et d'intégration
-├─ docs/                          Documentation technique
-├─ assets/branding/               Logo et charte
-├─ docker/                        Compose et configuration
-└─ .github/                       CI, modèles de PR et de tickets
+│  ├─ NyangoPress.Infrastructure  EF Core MySQL 8.0, QuestPDF (factures/tickets/étiquettes/BC), MailKit, Outbox
+│  ├─ NyangoPress.Shared          Contrats partagés API et UI
+│  ├─ NyangoPress.Api             Moteur backend, SignalR, Hangfire Outbox, suivi carte /track/{token}
+│  ├─ NyangoPress.UI              Composants et écrans métier (MudBlazor 9, 12 styles de vêtements SVG)
+│  ├─ NyangoPress.Desktop         Application de bureau Windows native (WPF + Tray + superviseur MySQL/API)
+│  └─ NyangoPress.Setup           Installateur et désinstallateur Windows GUI (Test MySQL 8.0 + SMTP)
+├─ installer/                     Scripts d'empaquetage (build-setup.ps1, NyangoPress.iss)
+├─ tests/                         213 tests automatisés (197 unitaires + 16 intégration)
+├─ docs/                          Documentation et guide complet d'utilisation & tests
+├─ assets/branding/               Nouveau logo Royal Atelier (SVG, PNG) et icône app.ico
+└─ .github/                       CI GitHub Actions (windows-latest)
 ```
 
-## 7. Rôles utilisateurs
+## 7. Rôles utilisateurs (100 % personnel du pressing)
 
 | Rôle | Accès |
 |---|---|
-| Administrateur | Tout, plus sécurité, audit, paramètres, sauvegardes |
-| Manager | Employés, finances, stocks, fournisseurs, rapports |
-| Caissier | Dépôts, retraits, encaissements, clients |
-| Opérateur | File de production, scan QR |
-| Livreur | Missions de livraison |
-| Client | Suivi de ses commandes, points |
+| Administrateur (`ADM`) | Tout, sécurité, audit, paramètres, sauvegardes |
+| Manager (`MGR`) | Catalogue visuel, employés, finances, stocks, fournisseurs, rapports, campagnes |
+| Caissier (`CAI`) | Caisse rapide illustrée, dépôts, retraits, encaissements, PDF/QR, clients |
+| Opérateur (`OPE`) | File de production Kanban, scan QR, plan de rangement sur cintres |
+| Livreur (`LIV`) | Missions de livraison, suivi GPS en temps réel, validation OTP (expire le lien client) |
 
 ## 8. Documentation
 
 | Document | Contenu |
 |---|---|
-| [Cahier des charges](NyangoPress_Cahier_des_Charges.pdf) | Spécifications complètes |
-| [Plan d'action et répartition](NyangoPress_Plan_Action_Repartition.pdf) | Qui fait quoi, jour par jour |
+| [docs/GUIDE_UTILISATION_ET_TESTS.md](docs/GUIDE_UTILISATION_ET_TESTS.md) | **Guide complet** : installation, lancement, scénarios manuels, PDF/QR, rangement, suivi expirant |
+| [docs/DEPLOIEMENT_LAN.md](docs/DEPLOIEMENT_LAN.md) | Déploiement multi-postes sur réseau local avec MySQL 8.0 partagé (sans Docker) |
+| [docs/GUIDE_DEMARRAGE.md](docs/GUIDE_DEMARRAGE.md) | Mise en route développeur pas à pas |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture et diagrammes |
-| [docs/GUIDE_DEMARRAGE.md](docs/GUIDE_DEMARRAGE.md) | Prérequis, création du dépôt, première installation |
-| [docs/GUIDE_GIT.md](docs/GUIDE_GIT.md) | Workflow Git, branches, migrations |
-| [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Conventions de code et de nommage |
-| [docs/SECURITE.md](docs/SECURITE.md) | Sécurité et checklist |
-| [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) | Canaux, modèles, comptes à créer |
-| [docs/DEPLOIEMENT_LAN.md](docs/DEPLOIEMENT_LAN.md) | Installation sur le PC principal |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Règles pour contribuer |
+| [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) | Configuration SMTP, WhatsApp Meta Cloud API et SMS Africa's Talking |
+| [docs/SECURITE.md](docs/SECURITE.md) | Sécurité et matrice de rôles |
 
 ## 9. Équipe et organisation
 
