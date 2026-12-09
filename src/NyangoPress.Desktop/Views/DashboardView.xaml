@@ -35,7 +35,7 @@
                 <Border Style="{StaticResource LuxuryCard}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="COMMANDES TOTALES" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock x:Name="KpiOrdersText" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="KpiOrdersText" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,6,0,2" />
                         <TextBlock x:Name="KpiReadyOrdersText" Text="0 prête(s) au retrait" FontSize="12" Foreground="{DynamicResource BrandTealBrush}" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>
@@ -59,7 +59,7 @@
                 <Border Style="{StaticResource LuxuryCard}" Margin="10,0,0,0">
                     <StackPanel>
                         <TextBlock Text="CLIENTS &amp; ALERTES STOCK" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock x:Name="KpiCustomersText" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,6,0,2" />
+                        <TextBlock x:Name="KpiCustomersText" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,6,0,2" />
                         <TextBlock x:Name="KpiLowStockText" Text="0 produit(s) sous seuil" FontSize="12" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>

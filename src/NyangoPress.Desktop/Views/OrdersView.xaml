@@ -53,7 +53,7 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel>
-                                <TextBlock x:Name="DetailTicketText" Text="NP-..." FontSize="19" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" />
+                                <TextBlock x:Name="DetailTicketText" Text="NP-..." FontSize="19" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" />
                                 <TextBlock x:Name="DetailCustomerText" Text="" FontSize="13.5" FontWeight="SemiBold" Margin="0,3,0,2" />
                                 <TextBlock x:Name="DetailCodesText" Text="" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                 <Border x:Name="TrackingBadge" Background="{DynamicResource BrandTealTintBrush}" CornerRadius="8" Padding="8,4" HorizontalAlignment="Left" Margin="0,8,0,0">

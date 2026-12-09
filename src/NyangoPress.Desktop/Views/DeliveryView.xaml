@@ -31,7 +31,7 @@
                                        Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,20,0,0" />
 
                             <StackPanel x:Name="DeliveryDetailPanel" Visibility="Collapsed">
-                                <TextBlock x:Name="DelTicketText" Text="" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" />
+                                <TextBlock x:Name="DelTicketText" Text="" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" />
                                 <TextBlock x:Name="DelCustomerText" Text="" FontSize="13" FontWeight="SemiBold" Margin="0,3,0,2" />
                                 <TextBlock x:Name="DelAddressText" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
@@ -83,7 +83,7 @@
                                     <StackPanel>
                                         <TextBlock Text="4. VALIDATION FINALE PAR CODE OTP CLIENT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,0,4" />
                                         <TextBlock x:Name="OtpHintText" Text="La validation clôture la livraison et expire automatiquement le lien de suivi envoyé au client."
-                                                   FontSize="11" Foreground="#0F172A" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                                   FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />

@@ -30,11 +30,16 @@ public partial class StorageView : System.Windows.Controls.UserControl, IRefresh
         System.Windows.Media.Brush StateColor);
 
     private UnassignedItemVm? _pendingAssignItem;
+    private IReadOnlyList<StorageLocationDto> _lastLocations = [];
 
     public StorageView()
     {
         InitializeComponent();
+        Loaded += (_, _) => ThemeManager.ThemeChanged += OnThemeChanged;
+        Unloaded += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
     }
+
+    private void OnThemeChanged(bool _) => Dispatcher.Invoke(BindRackCards);
 
     public async Task RefreshAsync()
     {
@@ -60,12 +65,19 @@ public partial class StorageView : System.Windows.Controls.UserControl, IRefresh
             u.QrCode,
             GarmentImageResolver.LoadGarmentImage(u.GarmentImageUrl))).ToList();
 
-        var freeBg = new SolidColorBrush(System.Windows.Media.Color.FromRgb(240, 253, 244));
-        var freeBorder = new SolidColorBrush(System.Windows.Media.Color.FromRgb(22, 163, 74));
-        var occBg = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 251, 235));
-        var occBorder = new SolidColorBrush(System.Windows.Media.Color.FromRgb(217, 119, 6));
+        _lastLocations = data.locations;
+        BindRackCards();
+    }
 
-        RackCardsList.ItemsSource = data.locations.Select(l => new RackSlotVm(
+    private void BindRackCards()
+    {
+        var dark = ThemeManager.IsDark;
+        var freeBg = new SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(18, 54, 34) : System.Windows.Media.Color.FromRgb(236, 253, 245));
+        var freeBorder = new SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(74, 222, 128) : System.Windows.Media.Color.FromRgb(21, 128, 61));
+        var occBg = new SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(59, 43, 13) : System.Windows.Media.Color.FromRgb(254, 243, 199));
+        var occBorder = new SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(251, 191, 36) : System.Windows.Media.Color.FromRgb(180, 83, 9));
+
+        RackCardsList.ItemsSource = _lastLocations.Select(l => new RackSlotVm(
             l.Id,
             l.Code,
             l.IsOccupied,
