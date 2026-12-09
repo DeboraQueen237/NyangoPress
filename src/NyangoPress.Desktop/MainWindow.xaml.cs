@@ -90,6 +90,7 @@ public partial class MainWindow : Window
 
             host.EventBus.ToastRequested += (title, body, level) =>
                 Dispatcher.Invoke(() => ShowToast(title, body, level, pushTray: true));
+            host.Session.SessionChanged += () => Dispatcher.Invoke(RefreshSessionLabels);
 
             ShowLoginScreen();
             DesktopDiagnostics.LogInfo("BootHost", "Écran de connexion Royal Atelier affiché et prêt.");
@@ -159,11 +160,8 @@ public partial class MainWindow : Window
 
     private void EnterAuthenticatedShell()
     {
-        var session = DesktopUi.Host.Session;
-        UserNameText.Text = string.IsNullOrWhiteSpace(session.FullName) ? "Personnel Pressing" : session.FullName;
-        UserRoleBadgeText.Text = $"Rôle : {session.Role ?? "Personnel"}";
-
-        ApplyRoleVisibility(session.Role);
+        RefreshSessionLabels();
+        ApplyRoleVisibility(DesktopUi.Host.Session.Role);
 
         _views.Clear();
         LoginLayer.Visibility = Visibility.Collapsed;
@@ -171,7 +169,14 @@ public partial class MainWindow : Window
         ShellLayer.Visibility = Visibility.Visible;
 
         NavigateTo("dashboard");
-        ShowToast("Session ouverte", $"Bienvenue {session.FullName} sur NyangoPress Desktop.", "success");
+        ShowToast("Session ouverte", $"Bienvenue {DesktopUi.Host.Session.FullName} sur NyangoPress Desktop.", "success");
+    }
+
+    private void RefreshSessionLabels()
+    {
+        var session = DesktopUi.Host.Session;
+        UserNameText.Text = string.IsNullOrWhiteSpace(session.FullName) ? "Personnel Pressing" : session.FullName;
+        UserRoleBadgeText.Text = $"Rôle : {session.Role ?? "Personnel"}";
     }
 
     private void ApplyRoleVisibility(string? role)
@@ -226,6 +231,7 @@ public partial class MainWindow : Window
                 "inventory" => new InventorySuppliersView(),
                 "notifications" => new NotificationsView(),
                 "settings" => new SettingsView(),
+                "profile" => new ProfileView(),
                 _ => new DashboardView()
             };
             _views[route] = control;
@@ -243,7 +249,8 @@ public partial class MainWindow : Window
             "delivery" => ("Livraisons, Tournées & Suivi GPS", "Position livreur temps réel, lien carte client et validation OTP", control),
             "inventory" => ("Stocks, Fournisseurs, Équipements & Détachage", "Consommables, bons de commande PDF, maintenance et guide détachage", control),
             "notifications" => ("Notifications & Rappels Automatiques", "Journal Outbox MySQL (E-mail, WhatsApp, SMS, In-App) et campagnes", control),
-            "settings" => ("Paramètres du Poste & MySQL 8.0", "Base partagée réseau local, thème, SMTP/WhatsApp/SMS, équipe et audit", control),
+            "settings" => ("Paramètres, Comptes Personnel & MySQL 8.0", "Gestion des comptes employés, base partagée réseau local, thème, SMTP/WhatsApp/SMS et audit", control),
+            "profile" => ("Mon Profil & Sécurité", "Modifier mes informations personnelles, ma photo et mon mot de passe", control),
             _ => ("Tableau de bord", "Vue générale", control)
         };
     }
@@ -313,6 +320,8 @@ public partial class MainWindow : Window
     private void OnToggleThemeClick(object sender, RoutedEventArgs e) => ToggleTheme();
 
     private void OnLogoutClick(object sender, RoutedEventArgs e) => SignOutToLogin();
+
+    private void OnOpenProfileClick(object sender, RoutedEventArgs e) => NavigateTo("profile");
 
     private void OnRefreshActiveViewClick(object sender, RoutedEventArgs e)
     {

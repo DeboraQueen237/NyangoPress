@@ -49,4 +49,12 @@ public sealed class DesktopSessionContext : ICurrentUser, IOperatorContext
         BranchId = DefaultBranch.Id;
         SessionChanged?.Invoke();
     }
+
+    public void UpdateDisplayProfile(string fullName, string? email)
+    {
+        FullName = fullName;
+        if (!string.IsNullOrWhiteSpace(email))
+            Email = email;
+        SessionChanged?.Invoke();
+    }
 }

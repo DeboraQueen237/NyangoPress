@@ -2,21 +2,18 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Win32;
 using MySql.Data.MySqlClient;
 using NyangoPress.Application.Audit;
 using NyangoPress.Desktop.Services;
-using NyangoPress.Domain.Identity;
 using NyangoPress.Infrastructure.Persistence;
 
 namespace NyangoPress.Desktop.Views;
 
 public partial class SettingsView : System.Windows.Controls.UserControl, IRefreshableView
 {
-    public sealed record StaffRowVm(string FullName, string UserName, string Email, string Role, bool IsActive);
+    private StaffAccountSummary? _selectedStaff;
+    private string _lastCredentialsClipboard = string.Empty;
 
     public SettingsView()
     {
@@ -49,25 +46,206 @@ public partial class SettingsView : System.Windows.Controls.UserControl, IRefres
     {
         LoadSettingsIntoForm();
 
+        var search = StaffSearchBox.Text?.Trim();
         var data = await DesktopUi.Host.RunInScopeAsync(async sp =>
         {
-            var db = sp.GetRequiredService<AppDbContext>();
+            var accountSvc = sp.GetRequiredService<DesktopAccountService>();
             var auditSvc = sp.GetRequiredService<AuditQueryService>();
 
-            var staff = await (
-                from u in db.Set<AppUser>().AsNoTracking()
-                join ur in db.Set<IdentityUserRole<Guid>>() on u.Id equals ur.UserId
-                join r in db.Set<AppRole>() on ur.RoleId equals r.Id
-                orderby u.FullName
-                select new StaffRowVm(u.FullName, u.UserName ?? "", u.Email ?? "", r.Name ?? "", u.IsActive))
-                .ToListAsync();
-
+            var staff = await accountSvc.ListStaffAsync(search);
             var auditPage = await auditSvc.ListAsync(new AuditQuery(Page: 1, PageSize: 80), CancellationToken.None);
             return (staff, auditPage.Items);
         });
 
         StaffGrid.ItemsSource = data.staff;
         AuditGrid.ItemsSource = data.Items;
+    }
+
+    private async void OnStaffSearchClick(object sender, RoutedEventArgs e)
+        => await DesktopUi.RunSafeAsync(RefreshAsync, "SearchStaff");
+
+    private void OnNewStaffClick(object sender, RoutedEventArgs e)
+    {
+        _selectedStaff = null;
+        StaffGrid.SelectedItem = null;
+        StaffFormTitle.Text = "Créer un compte employé";
+        SaveStaffBtn.Content = "✓ Créer & Envoyer identifiants";
+        StaffUserNameBox.IsReadOnly = false;
+        StaffUserNameBox.Text = string.Empty;
+        StaffFullNameBox.Text = string.Empty;
+        StaffEmailBox.Text = string.Empty;
+        StaffPhoneBox.Text = string.Empty;
+        StaffWhatsAppBox.Text = string.Empty;
+        StaffAddressBox.Text = string.Empty;
+        StaffCustomPasswordBox.Text = string.Empty;
+        StaffCustomPasswordPanel.Visibility = Visibility.Visible;
+        StaffRoleCombo.SelectedIndex = 0;
+        ResetStaffPwdBtn.Visibility = Visibility.Collapsed;
+        ToggleStaffActiveBtn.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnStaffSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (StaffGrid.SelectedItem is not StaffAccountSummary s) return;
+
+        _selectedStaff = s;
+        StaffFormTitle.Text = $"Modifier — {s.FullName} ({s.UserName})";
+        SaveStaffBtn.Content = "✓ Enregistrer les modifications";
+        StaffUserNameBox.Text = s.UserName;
+        StaffUserNameBox.IsReadOnly = true;
+        StaffFullNameBox.Text = s.FullName;
+        StaffEmailBox.Text = s.Email;
+        StaffPhoneBox.Text = s.PhoneNumber ?? string.Empty;
+        StaffWhatsAppBox.Text = s.WhatsAppNumber ?? string.Empty;
+        StaffAddressBox.Text = s.Address ?? string.Empty;
+        StaffCustomPasswordPanel.Visibility = Visibility.Collapsed;
+
+        foreach (ComboBoxItem item in StaffRoleCombo.Items)
+        {
+            if (item.Tag is string tag && tag.Equals(s.Role, StringComparison.OrdinalIgnoreCase))
+            {
+                StaffRoleCombo.SelectedItem = item;
+                break;
+            }
+        }
+
+        ResetStaffPwdBtn.Visibility = Visibility.Visible;
+        ToggleStaffActiveBtn.Visibility = Visibility.Visible;
+        ToggleStaffActiveBtn.Content = s.IsActive ? "Désactiver le compte" : "Réactiver le compte";
+    }
+
+    private string SelectedStaffRole()
+        => StaffRoleCombo.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : "Cashier";
+
+    private async void OnSaveStaffClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(StaffFullNameBox.Text) || string.IsNullOrWhiteSpace(StaffEmailBox.Text)
+            || (_selectedStaff is null && string.IsNullOrWhiteSpace(StaffUserNameBox.Text)))
+        {
+            DesktopUi.ShowToast("Champs requis", "Nom complet, identifiant (login) et e-mail sont obligatoires.", "warning");
+            return;
+        }
+
+        await DesktopUi.RunSafeAsync(async () =>
+        {
+            var role = SelectedStaffRole();
+            if (_selectedStaff is null)
+            {
+                var input = new CreateStaffAccountInput(
+                    StaffUserNameBox.Text.Trim(),
+                    StaffFullNameBox.Text.Trim(),
+                    StaffEmailBox.Text.Trim(),
+                    StaffPhoneBox.Text.Trim(),
+                    StaffWhatsAppBox.Text.Trim(),
+                    StaffAddressBox.Text.Trim(),
+                    role,
+                    StaffCustomPasswordBox.Text.Trim());
+
+                var res = await DesktopUi.Host.RunInScopeAsync(sp =>
+                    sp.GetRequiredService<DesktopAccountService>().CreateStaffAccountAsync(input));
+
+                if (!res.IsSuccess || res.Value is null)
+                {
+                    DesktopUi.ShowToast("Création refusée", res.Error.Message, "error");
+                    return;
+                }
+
+                ShowCredentialsCard(res.Value, isReset: false);
+                DesktopUi.ShowToast("Compte créé & notifié", $"Identifiants envoyés à {res.Value.Account.FullName}.", "success");
+                OnNewStaffClick(this, new RoutedEventArgs());
+            }
+            else
+            {
+                var res = await DesktopUi.Host.RunInScopeAsync(sp =>
+                    sp.GetRequiredService<DesktopAccountService>().UpdateStaffAccountAsync(
+                        _selectedStaff.Id,
+                        StaffFullNameBox.Text.Trim(),
+                        StaffEmailBox.Text.Trim(),
+                        StaffPhoneBox.Text.Trim(),
+                        StaffWhatsAppBox.Text.Trim(),
+                        StaffAddressBox.Text.Trim(),
+                        role));
+
+                if (!res.IsSuccess)
+                {
+                    DesktopUi.ShowToast("Modification refusée", res.Error.Message, "error");
+                    return;
+                }
+
+                DesktopUi.ShowToast("Compte mis à jour", $"{res.Value!.FullName} ({res.Value.Role}) actualisé.", "success");
+            }
+
+            await RefreshAsync();
+        }, "SaveStaffAccount", SaveStaffBtn);
+    }
+
+    private async void OnResetStaffPasswordClick(object sender, RoutedEventArgs e)
+    {
+        if (_selectedStaff is null) return;
+        await DesktopUi.RunSafeAsync(async () =>
+        {
+            var res = await DesktopUi.Host.RunInScopeAsync(sp =>
+                sp.GetRequiredService<DesktopAccountService>().ResetStaffPasswordAndNotifyAsync(_selectedStaff.Id));
+            if (!res.IsSuccess || res.Value is null)
+            {
+                DesktopUi.ShowToast("Réinitialisation refusée", res.Error.Message, "error");
+                return;
+            }
+
+            ShowCredentialsCard(res.Value, isReset: true);
+            DesktopUi.ShowToast("Mot de passe réinitialisé", $"Nouveau mot de passe envoyé à {_selectedStaff.FullName}.", "success");
+        }, "ResetStaffPassword", ResetStaffPwdBtn);
+    }
+
+    private async void OnToggleStaffActiveClick(object sender, RoutedEventArgs e)
+    {
+        if (_selectedStaff is null) return;
+        await DesktopUi.RunSafeAsync(async () =>
+        {
+            var res = await DesktopUi.Host.RunInScopeAsync(sp =>
+                sp.GetRequiredService<DesktopAccountService>().ToggleStaffActiveAsync(_selectedStaff.Id));
+            if (!res.IsSuccess)
+            {
+                DesktopUi.ShowToast("Action refusée", res.Error.Message, "error");
+                return;
+            }
+
+            DesktopUi.ShowToast("Statut compte modifié", $"Le compte de {_selectedStaff.FullName} a été mis à jour.", "info");
+            OnNewStaffClick(this, new RoutedEventArgs());
+            await RefreshAsync();
+        }, "ToggleStaffActive", ToggleStaffActiveBtn);
+    }
+
+    private void ShowCredentialsCard(CreatedStaffAccountResult result, bool isReset)
+    {
+        var channelsLabel = result.NotifiedChannels.Count > 0
+            ? string.Join(", ", result.NotifiedChannels)
+            : "Aucun canal configuré";
+
+        StaffCredTitle.Text = isReset
+            ? $"✓ Nouveau mot de passe envoyé ({channelsLabel})"
+            : $"✓ Compte créé & notification envoyée ({channelsLabel})";
+
+        _lastCredentialsClipboard =
+            $"NyangoPress Desktop — Identifiants de connexion\n" +
+            $"Nom : {result.Account.FullName}\n" +
+            $"Rôle : {result.Account.Role}\n" +
+            $"Login : {result.Account.UserName}\n" +
+            $"E-mail : {result.Account.Email}\n" +
+            $"Mot de passe temporaire : {result.TemporaryPassword}";
+
+        StaffCredBody.Text =
+            $"Login : {result.Account.UserName}  ·  E-mail : {result.Account.Email}\n" +
+            $"Rôle : {result.Account.Role}  ·  Mot de passe : {result.TemporaryPassword}\n" +
+            $"Notification transmise via : {channelsLabel} (consultable dans Notifications & Rappels).";
+        StaffCredentialsCard.Visibility = Visibility.Visible;
+    }
+
+    private void OnCopyCredentialsClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastCredentialsClipboard)) return;
+        System.Windows.Clipboard.SetText(_lastCredentialsClipboard);
+        DesktopUi.ShowToast("Copié", "Les identifiants ont été copiés dans le presse-papiers.", "info");
     }
 
     private async void OnTestMySqlClick(object sender, RoutedEventArgs e)

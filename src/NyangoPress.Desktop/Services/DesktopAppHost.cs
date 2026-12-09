@@ -9,6 +9,7 @@ using NyangoPress.Application.Common;
 using NyangoPress.Application.Common.Events;
 using NyangoPress.Application.Customers;
 using NyangoPress.Application.Delivery;
+using NyangoPress.Application.Employees;
 using NyangoPress.Application.Inventory;
 using NyangoPress.Application.Notifications;
 using NyangoPress.Application.Orders;
@@ -155,6 +156,8 @@ public sealed class DesktopAppHost : IAsyncDisposable
         services.AddScoped<AuditQueryService>();
         services.AddScoped<SettingsService>();
         services.AddScoped<ISettingsService>(sp => sp.GetRequiredService<SettingsService>());
+        services.AddScoped<ProfileService>();
+        services.AddScoped<DesktopAccountService>();
 
         // Notifications automatiques, Outbox MySQL, Stocks, Fournisseurs, Équipements & Détachage
         services.AddHttpClient();
