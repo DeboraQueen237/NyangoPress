@@ -96,8 +96,14 @@
                         <StackPanel>
                             <TextBlock x:Name="UserNameText" Text="Personnel Pressing" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="UserRoleBadgeText" Text="Rôle" Foreground="#2DD4BF" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,10" />
-                            <Button Content="Se déconnecter" Style="{StaticResource SidebarLogoutButton}"
-                                    Padding="10,6" Click="OnLogoutClick" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="👤 Profil" Style="{StaticResource TealButton}" Padding="8,6" FontSize="12" Margin="0,0,4,0" Click="OnOpenProfileClick" />
+                                <Button Grid.Column="1" Content="Quitter" Style="{StaticResource SidebarLogoutButton}" Padding="8,6" FontSize="12" Margin="4,0,0,0" Click="OnLogoutClick" />
+                            </Grid>
                         </StackPanel>
                     </Border>
 
@@ -119,7 +125,8 @@
                             <Button x:Name="NavCatalog" Tag="catalog" Content="👔  Catalogue &amp; Tarifs" Style="{StaticResource NavMenuButton}" Click="OnNavClick" />
                             <Button x:Name="NavInventory" Tag="inventory" Content="📦  Stocks, Achats &amp; Détachage" Style="{StaticResource NavMenuButton}" Click="OnNavClick" />
                             <Button x:Name="NavNotifications" Tag="notifications" Content="🔔  Notifications &amp; Rappels" Style="{StaticResource NavMenuButton}" Click="OnNavClick" />
-                            <Button x:Name="NavSettings" Tag="settings" Content="🛠️  Paramètres &amp; MySQL" Style="{StaticResource NavMenuButton}" Click="OnNavClick" />
+                            <Button x:Name="NavSettings" Tag="settings" Content="🛠️  Paramètres, Comptes &amp; MySQL" Style="{StaticResource NavMenuButton}" Click="OnNavClick" />
+                            <Button x:Name="NavProfile" Tag="profile" Content="👤  Mon Profil &amp; Mot de passe" Style="{StaticResource NavMenuButton}" Click="OnNavClick" />
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

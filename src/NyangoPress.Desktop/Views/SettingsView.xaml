@@ -97,19 +97,122 @@
             </ScrollViewer>
         </TabItem>
 
-        <!-- ONGLET 2 : PERSONNEL DU PRESSING -->
+        <!-- ONGLET 2 : PERSONNEL & COMPTES (CRUD COMPLET + NOTIFICATION AUTO IDENTIFIANTS) -->
         <TabItem Header="👥  Personnel &amp; Comptes">
-            <Border Style="{StaticResource LuxuryCard}" Margin="0,10,0,0">
-                <DataGrid x:Name="StaffGrid">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Nom complet" Binding="{Binding FullName}" Width="*" />
-                        <DataGridTextColumn Header="Identifiant" Binding="{Binding UserName}" Width="140" />
-                        <DataGridTextColumn Header="E-mail" Binding="{Binding Email}" Width="210" />
-                        <DataGridTextColumn Header="Rôle" Binding="{Binding Role}" Width="110" />
-                        <DataGridTextColumn Header="Actif" Binding="{Binding IsActive}" Width="75" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Border>
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.35*" />
+                    <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Liste des comptes -->
+                <Border Grid.Column="0" Style="{StaticResource LuxuryCard}" Margin="0,0,14,0">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                            <TextBox x:Name="StaffSearchBox" Width="230" Margin="0,0,8,0" ToolTip="Rechercher nom, login, e-mail, téléphone..." />
+                            <Button Content="Rechercher" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="OnStaffSearchClick" />
+                            <Button Content="+ Nouveau compte" Style="{StaticResource TealButton}" Click="OnNewStaffClick" />
+                        </StackPanel>
+
+                        <DataGrid x:Name="StaffGrid" SelectionChanged="OnStaffSelected">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nom complet" Binding="{Binding FullName}" Width="*" />
+                                <DataGridTextColumn Header="Login" Binding="{Binding UserName}" Width="110" />
+                                <DataGridTextColumn Header="E-mail" Binding="{Binding Email}" Width="180" />
+                                <DataGridTextColumn Header="Téléphone" Binding="{Binding PhoneNumber}" Width="115" />
+                                <DataGridTextColumn Header="Rôle" Binding="{Binding Role}" Width="90" />
+                                <DataGridTextColumn Header="Actif" Binding="{Binding IsActive}" Width="55" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+
+                <!-- Formulaire création / modification + envoi notification auto -->
+                <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="StaffFormTitle" Text="Créer un compte employé" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,0,0,6" />
+                            <TextBlock Text="Une notification (E-mail + WhatsApp / SMS) contenant l'identifiant (login) et le mot de passe est envoyée automatiquement au nouvel utilisateur."
+                                       FontSize="11.5" Foreground="{DynamicResource BrandTealBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Nom complet *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="StaffFullNameBox" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="Identifiant (login) *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="StaffUserNameBox" ToolTip="Ex: marie.caisse" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Adresse e-mail *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <TextBox x:Name="StaffEmailBox" Margin="0,0,0,8" />
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Téléphone (SMS)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="StaffPhoneBox" ToolTip="+237 6XX XX XX XX" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="WhatsApp" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="StaffWhatsAppBox" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Rôle dans le pressing *" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <ComboBox x:Name="StaffRoleCombo">
+                                        <ComboBoxItem Content="Caissier (Cashier)" Tag="Cashier" IsSelected="True" />
+                                        <ComboBoxItem Content="Opérateur Atelier (Operator)" Tag="Operator" />
+                                        <ComboBoxItem Content="Livreur (Driver)" Tag="Driver" />
+                                        <ComboBoxItem Content="Manager" Tag="Manager" />
+                                        <ComboBoxItem Content="Administrateur (Admin)" Tag="Admin" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="Adresse" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox x:Name="StaffAddressBox" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel x:Name="StaffCustomPasswordPanel" Margin="0,0,0,12">
+                                <TextBlock Text="Mot de passe initial (optionnel — généré automatiquement si vide)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                <TextBox x:Name="StaffCustomPasswordBox" ToolTip="Min. 12 caractères (majuscule, minuscule, chiffre)" />
+                            </StackPanel>
+
+                            <WrapPanel Margin="0,0,0,12">
+                                <Button x:Name="SaveStaffBtn" Content="✓ Créer &amp; Envoyer identifiants" Style="{StaticResource TealButton}" Margin="0,0,8,6" Click="OnSaveStaffClick" />
+                                <Button x:Name="ResetStaffPwdBtn" Content="🔁 Réinitialiser mot de passe &amp; Notifier" Style="{StaticResource GoldButton}" Margin="0,0,8,6" Visibility="Collapsed" Click="OnResetStaffPasswordClick" />
+                                <Button x:Name="ToggleStaffActiveBtn" Content="Activer / Désactiver" Style="{StaticResource DangerButton}" Margin="0,0,0,6" Visibility="Collapsed" Click="OnToggleStaffActiveClick" />
+                            </WrapPanel>
+
+                            <!-- Carte de confirmation des identifiants envoyés -->
+                            <Border x:Name="StaffCredentialsCard" Visibility="Collapsed" Background="{DynamicResource SuccessTintBrush}"
+                                    BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1.2" CornerRadius="10" Padding="12">
+                                <StackPanel>
+                                    <TextBlock x:Name="StaffCredTitle" Text="✓ Identifiants envoyés au collaborateur" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" FontSize="13" />
+                                    <TextBlock x:Name="StaffCredBody" Text="" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,5,0,8" />
+                                    <Button Content="📋 Copier les identifiants" Style="{StaticResource OutlineButton}" Padding="10,5" FontSize="11.5" HorizontalAlignment="Left" Click="OnCopyCredentialsClick" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
         </TabItem>
 
         <!-- ONGLET 3 : JOURNAL D'AUDIT -->
