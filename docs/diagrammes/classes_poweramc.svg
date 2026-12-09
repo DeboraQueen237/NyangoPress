@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 560" width="940" height="560">
+  <defs>
+    <!-- Flèche héritage UML (triangle creux) -->
+    <marker id="inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 1 1 L 11 6 L 1 11 Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+    </marker>
+    <!-- Losange composition UML (plein) -->
+    <marker id="compose" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="12" markerHeight="9" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 Z" fill="#000000" stroke="#000000" stroke-width="1"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="940" height="560" fill="#FFFFFF"/>
+
+  <!-- CLASSE ABSTRAITE : BaseEntity -->
+  <g transform="translate(345, 16)">
+    <rect x="0" y="0" width="250" height="94" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="0" y="0" width="250" height="24" fill="#EAEAEA" stroke="#000000" stroke-width="1.5"/>
+    <text x="125" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="italic">BaseEntity</text>
+    <text x="8" y="40" font-family="Arial, sans-serif" font-size="10">+ Id : Guid</text>
+    <text x="8" y="54" font-family="Arial, sans-serif" font-size="10">+ BranchId : Guid</text>
+    <text x="8" y="68" font-family="Arial, sans-serif" font-size="10">+ CreatedAt : DateTimeOffset</text>
+    <line x1="0" y1="74" x2="250" y2="74" stroke="#000000" stroke-width="1"/>
+    <text x="8" y="88" font-family="Arial, sans-serif" font-size="10" font-style="italic">+ Describe() : string</text>
+  </g>
+
+  <!-- Arbre d'héritage -->
+  <line x1="470" y1="138" x2="470" y2="110" stroke="#000000" stroke-width="1.3" marker-end="url(#inherit)"/>
+  <line x1="140" y1="138" x2="800" y2="138" stroke="#000000" stroke-width="1.3"/>
+  <line x1="140" y1="138" x2="140" y2="164" stroke="#000000" stroke-width="1.3"/>
+  <line x1="470" y1="138" x2="470" y2="164" stroke="#000000" stroke-width="1.3"/>
+  <line x1="800" y1="138" x2="800" y2="164" stroke="#000000" stroke-width="1.3"/>
+
+  <!-- CLASSE : Customer -->
+  <g transform="translate(22, 164)">
+    <rect x="0" y="0" width="236" height="148" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="0" y="0" width="236" height="24" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="118" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold">Customer</text>
+    <text x="8" y="40" font-family="Arial, sans-serif" font-size="10">+ CustomerCode : string</text>
+    <text x="8" y="54" font-family="Arial, sans-serif" font-size="10">+ FullName : string</text>
+    <text x="8" y="68" font-family="Arial, sans-serif" font-size="10">+ Phone : string</text>
+    <text x="8" y="82" font-family="Arial, sans-serif" font-size="10">+ Email : string?</text>
+    <text x="8" y="96" font-family="Arial, sans-serif" font-size="10">+ LoyaltyPoints : int</text>
+    <line x1="0" y1="104" x2="236" y2="104" stroke="#000000" stroke-width="1"/>
+    <text x="8" y="120" font-family="Arial, sans-serif" font-size="10">+ AddLoyaltyPoints(int) : void</text>
+    <text x="8" y="135" font-family="Arial, sans-serif" font-size="10">+ Describe() : string</text>
+  </g>
+
+  <!-- CLASSE : Order -->
+  <g transform="translate(338, 164)">
+    <rect x="0" y="0" width="264" height="168" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="0" y="0" width="264" height="24" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="132" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold">Order</text>
+    <text x="8" y="40" font-family="Arial, sans-serif" font-size="10">+ TicketNumber : string</text>
+    <text x="8" y="54" font-family="Arial, sans-serif" font-size="10">+ InvoiceNumber / ReceiptNumber : string</text>
+    <text x="8" y="68" font-family="Arial, sans-serif" font-size="10">+ DocumentQrCode / TrackingToken : string</text>
+    <text x="8" y="82" font-family="Arial, sans-serif" font-size="10">+ TotalFcfa / PaidFcfa : decimal</text>
+    <text x="8" y="96" font-family="Arial, sans-serif" font-size="10">+ Status : OrderStatus</text>
+    <line x1="0" y1="104" x2="264" y2="104" stroke="#000000" stroke-width="1"/>
+    <text x="8" y="120" font-family="Arial, sans-serif" font-size="10">+ RecordPayment(decimal) : void</text>
+    <text x="8" y="135" font-family="Arial, sans-serif" font-size="10">+ IsTrackingLinkExpired(DateTimeOffset) : bool</text>
+    <text x="8" y="150" font-family="Arial, sans-serif" font-size="10">+ Describe() : string</text>
+  </g>
+
+  <!-- CLASSE : StorageLocation -->
+  <g transform="translate(682, 164)">
+    <rect x="0" y="0" width="236" height="148" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="0" y="0" width="236" height="24" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="118" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold">StorageLocation</text>
+    <text x="8" y="40" font-family="Arial, sans-serif" font-size="10">+ Aisle / Rack / HangerNumber : string</text>
+    <text x="8" y="54" font-family="Arial, sans-serif" font-size="10">+ Code : string</text>
+    <text x="8" y="68" font-family="Arial, sans-serif" font-size="10">+ IsOccupied : bool</text>
+    <text x="8" y="82" font-family="Arial, sans-serif" font-size="10">+ CurrentOrderItemId : Guid?</text>
+    <line x1="0" y1="92" x2="236" y2="92" stroke="#000000" stroke-width="1"/>
+    <text x="8" y="108" font-family="Arial, sans-serif" font-size="10">+ AssignItem(Guid) : void</text>
+    <text x="8" y="123" font-family="Arial, sans-serif" font-size="10">+ Release() : void</text>
+    <text x="8" y="138" font-family="Arial, sans-serif" font-size="10">+ CompareTo(StorageLocation?) : int</text>
+  </g>
+
+  <!-- Association Customer 1 vers 0..* Order -->
+  <line x1="258" y1="238" x2="338" y2="238" stroke="#000000" stroke-width="1.3"/>
+  <text x="266" y="232" font-family="Arial, sans-serif" font-size="10">1</text>
+  <text x="315" y="232" font-family="Arial, sans-serif" font-size="10">0..*</text>
+
+  <!-- CLASSE : OrderItem (Composition depuis Order) -->
+  <g transform="translate(338, 384)">
+    <rect x="0" y="0" width="264" height="154" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="0" y="0" width="264" height="24" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="132" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold">OrderItem</text>
+    <text x="8" y="40" font-family="Arial, sans-serif" font-size="10">+ QrCode : string</text>
+    <text x="8" y="54" font-family="Arial, sans-serif" font-size="10">+ GarmentCode / ServiceCode : string</text>
+    <text x="8" y="68" font-family="Arial, sans-serif" font-size="10">+ Status : ItemStatus</text>
+    <text x="8" y="82" font-family="Arial, sans-serif" font-size="10">+ FinalPriceFcfa : decimal</text>
+    <text x="8" y="96" font-family="Arial, sans-serif" font-size="10">+ StorageLocationId : Guid?</text>
+    <line x1="0" y1="106" x2="264" y2="106" stroke="#000000" stroke-width="1"/>
+    <text x="8" y="122" font-family="Arial, sans-serif" font-size="10">+ AdvanceStage(ItemStatus) : void</text>
+    <text x="8" y="138" font-family="Arial, sans-serif" font-size="10">+ Describe() : string</text>
+  </g>
+  <line x1="470" y1="332" x2="470" y2="384" stroke="#000000" stroke-width="1.3" marker-start="url(#compose)"/>
+  <text x="478" y="376" font-family="Arial, sans-serif" font-size="10">1..*</text>
+
+  <!-- Association OrderItem 0..1 vers 0..1 StorageLocation -->
+  <polyline points="602,456 800,456 800,312" fill="none" stroke="#000000" stroke-width="1.3"/>
+  <text x="610" y="450" font-family="Arial, sans-serif" font-size="10">0..1</text>
+  <text x="806" y="330" font-family="Arial, sans-serif" font-size="10">0..1</text>
+
+  <!-- CLASSE : DeliveryOrder -->
+  <g transform="translate(22, 384)">
+    <rect x="0" y="0" width="236" height="154" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="0" y="0" width="236" height="24" fill="#F2F2F2" stroke="#000000" stroke-width="1.5"/>
+    <text x="118" y="16" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold">DeliveryOrder</text>
+    <text x="8" y="40" font-family="Arial, sans-serif" font-size="10">+ Status : DeliveryStatus</text>
+    <text x="8" y="54" font-family="Arial, sans-serif" font-size="10">+ Address : string</text>
+    <text x="8" y="68" font-family="Arial, sans-serif" font-size="10">+ OtpCode : string</text>
+    <text x="8" y="82" font-family="Arial, sans-serif" font-size="10">+ DestinationLatitude : double?</text>
+    <text x="8" y="96" font-family="Arial, sans-serif" font-size="10">+ DestinationLongitude : double?</text>
+    <line x1="0" y1="106" x2="236" y2="106" stroke="#000000" stroke-width="1"/>
+    <text x="8" y="122" font-family="Arial, sans-serif" font-size="10">+ ValidateOtp(string) : bool</text>
+    <text x="8" y="138" font-family="Arial, sans-serif" font-size="10">+ Describe() : string</text>
+  </g>
+  <polyline points="258,456 300,456 300,280 338,280" fill="none" stroke="#000000" stroke-width="1.3"/>
+  <text x="266" y="450" font-family="Arial, sans-serif" font-size="10">0..1</text>
+  <text x="322" y="274" font-family="Arial, sans-serif" font-size="10">1</text>
+</svg>
