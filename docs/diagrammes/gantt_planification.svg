@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 355" width="920" height="355">
+  <rect x="0" y="0" width="920" height="355" fill="#FFFFFF"/>
+
+  <!-- Tableau Gantt monochrome académique (8 semaines) -->
+  <rect x="14" y="14" width="892" height="325" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+  <!-- En-tête -->
+  <rect x="14" y="14" width="892" height="36" fill="#EAEAEA" stroke="#000000" stroke-width="1.2"/>
+  <line x1="310" y1="14" x2="310" y2="300" stroke="#000000" stroke-width="1.3"/>
+  <text x="162" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold">Phases &amp; Jalons du Projet</text>
+
+  <!-- 8 colonnes semaines (74.5 px chacune : 310 -> 906) -->
+  <line x1="384" y1="14" x2="384" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+  <line x1="459" y1="14" x2="459" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+  <line x1="533" y1="14" x2="533" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+  <line x1="608" y1="14" x2="608" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+  <line x1="682" y1="14" x2="682" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+  <line x1="757" y1="14" x2="757" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+  <line x1="831" y1="14" x2="831" y2="300" stroke="#CCCCCC" stroke-width="1"/>
+
+  <text x="347" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S1</text>
+  <text x="421" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S2</text>
+  <text x="496" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S3</text>
+  <text x="570" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S4</text>
+  <text x="645" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S5</text>
+  <text x="719" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S6</text>
+  <text x="794" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S7</text>
+  <text x="868" y="36" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold">S8</text>
+
+  <!-- Lignes horizontales -->
+  <line x1="14" y1="90" x2="906" y2="90" stroke="#D4D4D4" stroke-width="1"/>
+  <line x1="14" y1="132" x2="906" y2="132" stroke="#D4D4D4" stroke-width="1"/>
+  <line x1="14" y1="174" x2="906" y2="174" stroke="#D4D4D4" stroke-width="1"/>
+  <line x1="14" y1="216" x2="906" y2="216" stroke="#D4D4D4" stroke-width="1"/>
+  <line x1="14" y1="258" x2="906" y2="258" stroke="#D4D4D4" stroke-width="1"/>
+  <line x1="14" y1="300" x2="906" y2="300" stroke="#D4D4D4" stroke-width="1"/>
+
+  <!-- Phase 1 : S1-S2 -->
+  <text x="24" y="74" font-family="Arial, sans-serif" font-size="10.5">P1. Analyse, cadrage &amp; modélisation MCD/UML</text>
+  <rect x="316" y="61" width="138" height="18" fill="#404040" stroke="#000000" stroke-width="1"/>
+  <polygon points="454,70 461,63 468,70 461,77" fill="#000000"/>
+  <text x="473" y="74" font-family="Arial, sans-serif" font-size="9" font-weight="bold">J1</text>
+
+  <!-- Phase 2 : S2-S3 -->
+  <text x="24" y="116" font-family="Arial, sans-serif" font-size="10.5">P2. Architecture couches, Domaine &amp; MySQL 8.0</text>
+  <rect x="388" y="103" width="142" height="18" fill="#C8C8C8" stroke="#000000" stroke-width="1.2"/>
+  <polygon points="530,112 537,105 544,112 537,119" fill="#000000"/>
+  <text x="549" y="116" font-family="Arial, sans-serif" font-size="9" font-weight="bold">J2</text>
+
+  <!-- Phase 3 : S3-S5 -->
+  <text x="24" y="158" font-family="Arial, sans-serif" font-size="10.5">P3. Caisse, PDF/QR, Atelier, Rangement &amp; Clients</text>
+  <rect x="462" y="145" width="215" height="18" fill="#404040" stroke="#000000" stroke-width="1"/>
+  <polygon points="677,154 684,147 691,154 684,161" fill="#000000"/>
+  <text x="696" y="158" font-family="Arial, sans-serif" font-size="9" font-weight="bold">J3</text>
+
+  <!-- Phase 4 : S5-S6 -->
+  <text x="24" y="200" font-family="Arial, sans-serif" font-size="10.5">P4. Livraison GPS/OTP, Stocks, Achats &amp; Outbox</text>
+  <rect x="610" y="187" width="144" height="18" fill="#C8C8C8" stroke="#000000" stroke-width="1.2"/>
+  <polygon points="754,196 761,189 768,196 761,203" fill="#000000"/>
+  <text x="773" y="200" font-family="Arial, sans-serif" font-size="9" font-weight="bold">J4</text>
+
+  <!-- Phase 5 : S6-S7 -->
+  <text x="24" y="242" font-family="Arial, sans-serif" font-size="10.5">P5. Interface WPF, Sécurité comptes &amp; 212 tests</text>
+  <rect x="684" y="229" width="144" height="18" fill="#404040" stroke="#000000" stroke-width="1"/>
+  <polygon points="828,238 835,231 842,238 835,245" fill="#000000"/>
+  <text x="847" y="242" font-family="Arial, sans-serif" font-size="9" font-weight="bold">J5</text>
+
+  <!-- Phase 6 : S7-S8 -->
+  <text x="24" y="284" font-family="Arial, sans-serif" font-size="10.5">P6. Installateur Windows, recette &amp; déploiement</text>
+  <rect x="760" y="271" width="128" height="18" fill="#C8C8C8" stroke="#000000" stroke-width="1.2"/>
+  <polygon points="888,280 895,273 902,280 895,287" fill="#000000"/>
+
+  <!-- Légende -->
+  <rect x="24" y="312" width="18" height="11" fill="#404040" stroke="#000000" stroke-width="1"/>
+  <text x="48" y="321" font-family="Arial, sans-serif" font-size="9.5">Tâche principale (chemin critique)</text>
+  <rect x="246" y="312" width="18" height="11" fill="#C8C8C8" stroke="#000000" stroke-width="1"/>
+  <text x="270" y="321" font-family="Arial, sans-serif" font-size="9.5">Tâche parallèle / d'intégration</text>
+  <polygon points="452,317 458,311 464,317 458,323" fill="#000000"/>
+  <text x="470" y="321" font-family="Arial, sans-serif" font-size="9.5">Jalon de validation (J1 à J5)</text>
+</svg>

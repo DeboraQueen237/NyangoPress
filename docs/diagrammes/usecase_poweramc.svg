@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 580" width="920" height="580">
+  <defs>
+    <marker id="arrowOpen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#000000" stroke-width="1.3"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="580" fill="#FFFFFF"/>
+
+  <!-- Cadre frontière du système (PowerAMC) -->
+  <rect x="195" y="24" width="525" height="532" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+  <rect x="195" y="24" width="525" height="28" fill="#EFEFEF" stroke="#000000" stroke-width="1.5"/>
+  <text x="457" y="43" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#000000">Système : NyangoPress Desktop (Application Windows / MySQL 8.0)</text>
+
+  <!-- ACTEURS GAUCHE -->
+  <!-- 1. Administrateur -->
+  <g transform="translate(82, 72)">
+    <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="10" x2="0" y2="36" stroke="#000000" stroke-width="1.4"/>
+    <line x1="-14" y1="18" x2="14" y2="18" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="-12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Administrateur</text>
+  </g>
+
+  <!-- 2. Manager -->
+  <g transform="translate(82, 178)">
+    <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="10" x2="0" y2="36" stroke="#000000" stroke-width="1.4"/>
+    <line x1="-14" y1="18" x2="14" y2="18" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="-12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Manager</text>
+  </g>
+
+  <!-- 3. Caissier -->
+  <g transform="translate(82, 286)">
+    <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="10" x2="0" y2="36" stroke="#000000" stroke-width="1.4"/>
+    <line x1="-14" y1="18" x2="14" y2="18" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="-12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Caissier</text>
+  </g>
+
+  <!-- 4. Opérateur Atelier -->
+  <g transform="translate(82, 392)">
+    <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="10" x2="0" y2="36" stroke="#000000" stroke-width="1.4"/>
+    <line x1="-14" y1="18" x2="14" y2="18" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="-12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Opérateur</text>
+  </g>
+
+  <!-- 5. Livreur -->
+  <g transform="translate(82, 492)">
+    <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="10" x2="0" y2="36" stroke="#000000" stroke-width="1.4"/>
+    <line x1="-14" y1="18" x2="14" y2="18" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="-12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <line x1="0" y1="36" x2="12" y2="54" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Livreur</text>
+  </g>
+
+  <!-- ACTEUR SECONDAIRE DROITE -->
+  <g transform="translate(822, 160)">
+    <rect x="-74" y="-22" width="148" height="58" fill="#F7F7F7" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="-4" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-style="italic" fill="#000000">« acteur secondaire »</text>
+    <text x="0" y="13" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Passerelles SMTP,</text>
+    <text x="0" y="27" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">WhatsApp &amp; SMS</text>
+  </g>
+
+  <g transform="translate(822, 390)">
+    <rect x="-74" y="-22" width="148" height="54" fill="#F7F7F7" stroke="#000000" stroke-width="1.4"/>
+    <text x="0" y="-4" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-style="italic" fill="#000000">« système externe »</text>
+    <text x="0" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Serveur MySQL 8.0</text>
+    <text x="0" y="27" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#000000">(Partagé LAN)</text>
+  </g>
+
+  <!-- CAS D'UTILISATION (ELLIPSES) -->
+  <!-- UC1 : Gérer comptes, rôles & audit -->
+  <ellipse cx="355" cy="92" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="96" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Gérer comptes, rôles &amp; audit</text>
+
+  <!-- UC2 : Gérer catalogue, tarifs & stocks -->
+  <ellipse cx="355" cy="158" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="162" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Gérer catalogue, tarifs &amp; stocks</text>
+
+  <!-- UC3 : Enregistrer dépôt & encaisser -->
+  <ellipse cx="355" cy="232" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="236" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Enregistrer dépôt &amp; encaisser</text>
+
+  <!-- UC4 : Gérer clients & retraits -->
+  <ellipse cx="355" cy="300" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="304" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Gérer clients &amp; valider retraits</text>
+
+  <!-- UC5 : Traiter pièces & scanner QR -->
+  <ellipse cx="355" cy="372" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="376" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Traiter pièces &amp; scanner QR</text>
+
+  <!-- UC6 : Ranger sur portants / cintres -->
+  <ellipse cx="355" cy="438" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="442" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Ranger sur portants / cintres</text>
+
+  <!-- UC7 : Assurer livraison GPS & OTP -->
+  <ellipse cx="355" cy="510" rx="125" ry="22" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+  <text x="355" y="514" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">Assurer livraison GPS &amp; OTP</text>
+
+  <!-- CAS INCLUS (DROITE DANS SYSTÈME) -->
+  <!-- UC8 : S'authentifier & gérer profil -->
+  <ellipse cx="615" cy="96" rx="92" ry="22" fill="#F8F8F8" stroke="#000000" stroke-width="1.3"/>
+  <text x="615" y="93" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">S'authentifier &amp;</text>
+  <text x="615" y="106" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">gérer son profil</text>
+
+  <!-- UC9 : Notifier automatiquement -->
+  <ellipse cx="615" cy="200" rx="92" ry="24" fill="#F8F8F8" stroke="#000000" stroke-width="1.3"/>
+  <text x="615" y="197" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">Notifier (Outbox</text>
+  <text x="615" y="210" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">Mail / WA / SMS)</text>
+
+  <!-- UC10 : Générer PDF & QR uniques -->
+  <ellipse cx="615" cy="306" rx="92" ry="24" fill="#F8F8F8" stroke="#000000" stroke-width="1.3"/>
+  <text x="615" y="303" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">Générer PDF &amp;</text>
+  <text x="615" y="316" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">QR codes uniques</text>
+
+  <!-- UC11 : Expirer le lien de suivi -->
+  <ellipse cx="615" cy="468" rx="92" ry="22" fill="#F8F8F8" stroke="#000000" stroke-width="1.3"/>
+  <text x="615" y="465" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">Expirer lien suivi</text>
+  <text x="615" y="478" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" fill="#000000">après validation</text>
+
+  <!-- ASSOCIATIONS ACTEURS -> UC -->
+  <line x1="96" y1="92" x2="230" y2="92" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="100" x2="235" y2="152" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="196" x2="230" y2="162" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="190" x2="235" y2="100" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="302" x2="235" y2="238" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="306" x2="230" y2="300" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="408" x2="232" y2="376" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="414" x2="232" y2="438" stroke="#000000" stroke-width="1.2"/>
+  <line x1="96" y1="510" x2="230" y2="510" stroke="#000000" stroke-width="1.2"/>
+
+  <!-- RELATIONS <<include>> -->
+  <line x1="480" y1="92" x2="523" y2="94" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+  <text x="502" y="85" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-style="italic">«include»</text>
+
+  <line x1="468" y1="104" x2="548" y2="180" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+  <text x="524" y="140" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-style="italic">«include»</text>
+
+  <line x1="478" y1="238" x2="538" y2="290" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+  <text x="522" y="256" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-style="italic">«include»</text>
+
+  <line x1="478" y1="226" x2="525" y2="206" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+  <text x="504" y="208" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-style="italic">«include»</text>
+
+  <line x1="475" y1="308" x2="555" y2="448" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+  <text x="530" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-style="italic">«include»</text>
+
+  <line x1="478" y1="504" x2="532" y2="480" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+  <text x="515" y="505" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-style="italic">«include»</text>
+
+  <!-- ASSOCIATIONS ACTEURS SECONDAIRES -->
+  <line x1="707" y1="196" x2="748" y2="174" stroke="#000000" stroke-width="1.2"/>
+  <line x1="720" y1="392" x2="748" y2="392" stroke="#000000" stroke-width="1.2"/>
+</svg>
