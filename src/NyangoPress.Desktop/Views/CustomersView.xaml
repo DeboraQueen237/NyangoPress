@@ -33,7 +33,7 @@
         <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock x:Name="FormHeaderText" Text="Nouveau client" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,0,0,12" />
+                    <TextBlock x:Name="FormHeaderText" Text="Nouveau client" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,0,0,12" />
 
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>

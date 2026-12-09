@@ -14,7 +14,7 @@
                     <!-- Carte gauche : Poste & MySQL 8.0 partagé -->
                     <Border Grid.Column="0" Style="{StaticResource LuxuryCard}" Margin="0,0,12,0">
                         <StackPanel>
-                            <TextBlock Text="Configuration du poste &amp; Base MySQL 8.0 partagée" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,0,0,12" />
+                            <TextBlock Text="Configuration du poste &amp; Base MySQL 8.0 partagée" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,0,0,12" />
 
                             <TextBlock Text="Nom du poste Windows" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
                             <TextBox x:Name="StationNameBox" Margin="0,0,0,10" />
@@ -37,7 +37,7 @@
                     <!-- Carte droite : SMTP / WhatsApp / SMS réels -->
                     <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
                         <StackPanel>
-                            <TextBlock Text="Messagerie automatique réelle (SMTP / WhatsApp / SMS)" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,0,0,12" />
+                            <TextBlock Text="Messagerie automatique réelle (SMTP / WhatsApp / SMS)" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,0,0,12" />
 
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>

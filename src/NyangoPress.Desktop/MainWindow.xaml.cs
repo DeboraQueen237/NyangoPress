@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         DesktopUi.ThemeToggled = () => Dispatcher.Invoke(ToggleTheme);
         DesktopUi.LogoutRequested = () => Dispatcher.Invoke(SignOutToLogin);
         DesktopUi.LoginSucceeded = () => Dispatcher.Invoke(EnterAuthenticatedShell);
+        ThemeManager.ThemeChanged += dark => Dispatcher.Invoke(() => UpdateThemeToggleCaption(dark));
 
         Loaded += OnWindowLoaded;
         Closing += OnWindowClosing;

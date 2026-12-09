@@ -96,14 +96,14 @@ public partial class OrdersView : System.Windows.Controls.UserControl, IRefresha
 
         if (_selectedOrder.IsTrackingExpired)
         {
-            TrackingBadge.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(254, 226, 226));
-            TrackingBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(220, 38, 38));
+            TrackingBadge.SetResourceReference(Border.BackgroundProperty, "DangerTintBrush");
+            TrackingBadgeText.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
             TrackingBadgeText.Text = "Lien de suivi expiré (commande clôturée)";
         }
         else
         {
-            TrackingBadge.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(230, 247, 245));
-            TrackingBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(13, 148, 136));
+            TrackingBadge.SetResourceReference(Border.BackgroundProperty, "BrandTealTintBrush");
+            TrackingBadgeText.SetResourceReference(TextBlock.ForegroundProperty, "BrandTealBrush");
             TrackingBadgeText.Text = $"Lien de suivi actif · Réf: {_selectedOrder.TrackingToken}";
         }
 

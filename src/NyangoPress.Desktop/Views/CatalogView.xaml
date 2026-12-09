@@ -50,7 +50,7 @@
                 <Border Grid.Column="1" Style="{StaticResource LuxuryCard}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <TextBlock x:Name="GarmentFormTitle" Text="Ajouter un nouveau vêtement" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" Margin="0,0,0,10" />
+                            <TextBlock x:Name="GarmentFormTitle" Text="Ajouter un nouveau vêtement" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" Margin="0,0,0,10" />
 
                             <!-- Aperçu visuel grand format -->
                             <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,12">

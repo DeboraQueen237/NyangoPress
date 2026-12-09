@@ -44,7 +44,7 @@
                 <Border Style="{StaticResource LuxuryCard}" MaxWidth="460" Width="440"
                         VerticalAlignment="Center" HorizontalAlignment="Center" Margin="28" Padding="32">
                     <StackPanel>
-                        <TextBlock Text="Connexion Personnel" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource BrandIndigoBrush}" />
+                        <TextBlock Text="Connexion Personnel" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource HeadingAccentBrush}" />
                         <TextBlock Text="Identifiez-vous avec votre compte employé MySQL 8.0" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,22" />
 
                         <TextBlock Text="Identifiant ou e-mail" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,5" />
